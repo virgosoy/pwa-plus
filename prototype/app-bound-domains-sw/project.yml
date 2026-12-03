@@ -1,0 +1,26 @@
+# XcodeGen 工程定义：不用手搓 .xcodeproj，跑 `xcodegen generate` 即可生成。
+# 构建前把 YOURNAME 换成你的 GitHub 用户名（对应 web/ 的托管域）。
+name: ABTest
+options:
+  bundleIdPrefix: com.example
+  deploymentTarget:
+    iOS: "16.1"
+targets:
+  ABTest:
+    type: application
+    platform: iOS
+    sources:
+      - native
+    info:
+      path: native/Info.plist
+      properties:
+        UILaunchScreen: {}
+        WKAppBoundDomains:
+          - YOURNAME.github.io
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.abtest
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_VERSION: "5.0"

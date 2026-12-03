@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pwa-plus 桥测试</title>
+</head>
+<body>
+<h2>App-Bound + SW + 桥 测试页</h2>
+<ul>
+  <li>当前 URL：<code id="url"></code></li>
+  <li>Service Worker：<span id="sw">检测中…</span></li>
+  <li>桥：<button id="btn" onclick="callNative()">调用原生桥</button> <span id="bridge">未调用</span></li>
+</ul>
+<p style="color:#888">离线自检：先联网加载一次（SW 显示「已注册」），再开飞行模式，回壳里点「重载」。若本页仍能完整显示，说明 SW 在离线兜底（E1 通过）。</p>
+<script>
+document.getElementById('url').textContent = location.href;
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').then(function (r) {
+    document.getElementById('sw').textContent = '✅ 已注册，scope=' + r.scope;
+  }).catch(function (e) {
+    document.getElementById('sw').textContent = '❌ 注册失败：' + e.message;
+  });
+} else {
+  document.getElementById('sw').textContent = '❌ 不支持';
+}
+function callNative() {
+  try {
+    window.webkit.messageHandlers.native.postMessage({ action: 'hello', from: location.pathname, t: Date.now() });
+    document.getElementById('bridge').textContent = '已发送 → 看有没有系统弹窗「桥通了」';
+  } catch (e) {
+    document.getElementById('bridge').textContent = '❌ 桥不可用：' + e.message;
+  }
+}
+</script>
+</body>
+</html>

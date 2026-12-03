@@ -1,0 +1,46 @@
+name: build-ios
+
+on:
+  workflow_dispatch: {}
+  push:
+    branches: [prototype/app-bound-domains-sw]
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: prototype/app-bound-domains-sw
+        run: xcodegen generate
+
+      - name: Build unsigned .app
+        working-directory: prototype/app-bound-domains-sw
+        run: |
+          xcodebuild \
+            -project ABTest.xcodeproj \
+            -scheme ABTest \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package .ipa
+        working-directory: prototype/app-bound-domains-sw
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/ABTest.app Payload/
+          zip -qry ABTest-unsigned.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ABTest-unsigned-ipa
+          path: prototype/app-bound-domains-sw/ABTest-unsigned.ipa
