@@ -6,10 +6,7 @@ macOS 上 Xcode → File → New → Project → iOS → App（Interface 选 **S
 
 ## 2. 放文件
 
-用 `AppShell.swift` 的内容替换自动生成的 `ContentView.swift`，然后把三处占位符换掉：
-
-- `YOURNAME` → 你的 GitHub 用户名
-- `YOURREPO` → 托管测试页的仓库名（`/a/`、`/b/` 两个子路径各用一次）
+用 `AppShell.swift` 的内容替换自动生成的 `ContentView.swift`。地址已指向 `https://virgosoy.github.io/pwa-plus/`；如需换人/换仓库，改 `base`、`appA`、`appB` 三个常量即可。
 
 ## 3. 配 Info.plist
 
@@ -18,11 +15,11 @@ macOS 上 Xcode → File → New → Project → iOS → App（Interface 选 **S
 ```xml
 <key>WKAppBoundDomains</key>
 <array>
-    <string>YOURNAME.github.io</string>
+    <string>virgosoy.github.io</string>
 </array>
 ```
 
-注意：值必须是**注册域**，不含 `https://`、不含路径，`YOURNAME` 换成真实用户名。
+注意：值必须是**注册域**，不含 `https://`、不含路径。
 
 ## 4. 签名 + 跑
 

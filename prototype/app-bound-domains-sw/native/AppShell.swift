@@ -7,9 +7,9 @@ import SwiftUI
 import WebKit
 
 // 改成你的 GitHub 用户名与仓库名（三处占位符都要换）
-private let base = "https://YOURNAME.github.io"
-private let appA = base + "/YOURREPO/a/"
-private let appB = base + "/YOURREPO/b/"
+private let base = "https://virgosoy.github.io"
+private let appA = base + "/pwa-plus/a/"
+private let appB = base + "/pwa-plus/b/"
 
 struct ContentView: View {
     @State private var url: URL = URL(string: appA)!

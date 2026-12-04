@@ -16,7 +16,7 @@ targets:
       properties:
         UILaunchScreen: {}
         WKAppBoundDomains:
-          - YOURNAME.github.io
+          - virgosoy.github.io
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
     settings:
