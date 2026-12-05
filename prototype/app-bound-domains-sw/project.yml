@@ -12,7 +12,8 @@ targets:
     sources:
       - native
     info:
-      path: native/Info.plist
+      # 放在 sources 之外，避免被当资源重复打包
+      path: Info.plist
       properties:
         UILaunchScreen: {}
         WKAppBoundDomains:
@@ -24,3 +25,13 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.example.abtest
         TARGETED_DEVICE_FAMILY: "1"
         SWIFT_VERSION: "5.0"
+# 显式声明共享 scheme，让 CI 的 `xcodebuild -scheme ABTest` 能找到
+schemes:
+  ABTest:
+    build:
+      targets:
+        ABTest: all
+    run:
+      config: Debug
+    archive:
+      config: Release

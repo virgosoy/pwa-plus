@@ -4,6 +4,7 @@
 // 不是生产代码。跑完按 TEST-PLAN.md 记结果即可丢弃。
 
 import SwiftUI
+import UIKit
 import WebKit
 
 // 改成你的 GitHub 用户名与仓库名（三处占位符都要换）
@@ -90,5 +91,13 @@ struct WebView: UIViewRepresentable {
                 .first(where: \.isKeyWindow)?
                 .rootViewController
         }
+    }
+}
+
+// XcodeGen 不会生成 Xcode 模板里的 App.swift，这里补上入口点。
+@main
+struct ABTestApp: App {
+    var body: some Scene {
+        WindowGroup { ContentView() }
     }
 }
