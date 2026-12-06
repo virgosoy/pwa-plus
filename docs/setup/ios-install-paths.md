@@ -1,7 +1,7 @@
-# iOS 装机方式参考：Sideloadly 与 TrollStore
+# iOS 装机方式参考：Sideloadly、iLoader 与 TrollStore
 
 > 适用设备：**iPhone 14（A15 / arm64e），iOS 16.1.1**。个人自用。
-> 记录日期：2026-12-04。
+> 记录日期：2026-12-04；2026-12-07 补充「找 IPA」「开发者模式」「iLoader 精确步骤」。
 > 目的：把 `.ipa` 装到这台设备上的所有方式，供后续查阅。
 
 ---
@@ -15,13 +15,40 @@
 - 特殊包 `TrollInstallerX-20D50.ipa` 只用于「黄色 iPhone 14 / 14 Plus 且系统为 16.3（20D50）」，本例**不用**，用标准版。
 - 我们的 `ABTest-unsigned.ipa` 是**未签名包**：Sideloadly 会帮你签名，TrollStore 装的时候自己签。两者都能装未签名 IPA。
 
-## 三条路径总览
+## 0.1 找 IPA（从 GitHub Actions 下载）
+
+> 所有「电脑签名安装」路径（Sideloadly / iLoader）和 TrollStore，都要先拿到 `.ipa`。
+
+1. 打开仓库 `github.com/virgosoy/pwa-plus` → 顶部 **Actions**。
+2. 左侧选 **build-ios** → 点最新带**绿勾**的运行记录。
+3. 拉到底部 **Artifacts** → 点 **`ABTest-unsigned-ipa`**（下载得到 `.zip`）。
+4. 解压 → 得到 **`ABTest-unsigned.ipa`**。
+
+- 命令行：`gh run download -n ABTest-unsigned-ipa`
+- artifact 默认保留 90 天。该 ipa **未签名**，由安装工具在安装时签名。
+
+## 0.2 开发者模式（iOS 16+，默认隐藏）
+
+> 关键：开发者模式**默认不显示**，等设备被「开发设备」触发后才出现。**顺序是先装 app，再开它**，别先找开关。
+
+1. 先用 Sideloadly / iLoader 把 app 装上。
+2. 首次打开 app 时 iOS 提示需要开发者模式，此时设置里才会出现开关。
+3. **设置 → 隐私与安全性 → 开发者模式**（在最下方「安全」一节、锁定模式下方）→ 打开 → **重启**。
+4. 重启后解锁手机 → 点「打开」→ 输密码。
+
+**看不到开关时依次试**：重启手机；解锁后再插拔 USB 并点信任；退出设置重新进；关 VPN、关专注模式；换 Sideloadly 装一次触发它。
+高级：电脑用 libimobiledevice 的 `idevicedevmodectl reveal` 让菜单显形（真正开启仍需手动）。
+
+## 装机路径总览
 
 | 路径 | 需要电脑 | 有效期 | 适用场景 |
 |---|---|---|---|
 | **1. Sideloadly** | 是（Windows） | 7 天 | 快速测试，不装 TrollStore |
 | **2. TrollStore（jailbreaks.app）** | 否 | 永久 | 长期自用，首选 |
 | **3. TrollStore（PlumeImpactor）** | 是（Windows） | 永久 | 路径 2 失败时备用 |
+| **4. iLoader（Import IPA）** | 是（Windows） | 7 天 | 只导入一个 IPA，不装 SideStore |
+
+> 路径 1 和 4 都需要先做 **0.1 找 IPA** 和 **0.2 开发者模式**。
 
 ---
 
@@ -67,6 +94,27 @@
 
 ---
 
+## 路径 4：iLoader（只导入 IPA，源码查证）
+
+> 结论来自源码：`src/App.tsx` 的设备面板有 5 个按钮，第 5 个 `app.import_ipa` 是纯 IPA 安装；`src/components/operations.ts` 里 `sideload` 动作与 `install_sidestore` 并列、互相独立。**不要点前 4 个**（那些会装 SideStore / LiveContainer）。
+
+1. Windows 装 **iTunes**（提供 usbmuxd 驱动）。
+2. USB 连 iPhone，**解锁**，点「信任这台电脑」。
+3. 打开 iLoader。
+4. 左侧栏**登录 Apple ID**（建议小号）。
+5. 在 **Devices** 面板选中设备。
+6. 点第 5 个按钮 **Import IPA**（中文界面可能标注为「导入 IPA」）。
+7. 文件框选 `ABTest-unsigned.ipa`（只列 `.ipa`）。
+8. 等进度走完 install。
+9. 手机：设置 → 通用 → **VPN 与设备管理** → 信任证书。
+10. 首次打开触发**开发者模式** → 按 0.2 开启 → 重启 → 打开。
+
+- 仍受免费账号限制：**7 天过期、3 app、~10 App ID/周**。
+- 打开**白屏**不是 iLoader 问题，是测试页没发到 `virgosoy.github.io/pwa-plus/a`（看 `deploy-pages` 工作流）。
+- 支持渠道：idevice Discord / iLoader 自己的 GitHub Issues。
+
+---
+
 ## 装好 TrollStore 之后：安装未签名 IPA
 
 1. 打开 **TrollStore**。
@@ -85,6 +133,8 @@
 - **jailbreaks.app 打不开 / 没签名**：改用路径 3（PlumeImpactor）。
 - **卡在 Exploiting Kernel**：正常现象，重启重来即可。
 - **别信假站**：只认 `opa334/TrollStore` 官方仓库、`ios.cfw.guide`、`alfiecg24/TrollInstallerX`。网上「TrollStore 支持 iOS 18/26/27」的都是骗局。
+- **找不到开发者模式**：iOS 16 默认隐藏，先装 app 触发，见 0.2 一节。
+- **iLoader 找不到 Import IPA**：它是一排 5 个按钮里的**第 5 个**，前 4 个是装 SideStore / LiveContainer。
 - **装之前**建议先 iCloud 或 iTunes 备份一次。
 
 ## 来源
@@ -96,3 +146,7 @@
 - PlumeImpactor：https://github.com/khcrysalis/PlumeImpactor/releases
 - jailbreaks.app：https://jailbreaks.app
 - Sideloadly：https://sideloadly.io
+- iLoader README：https://github.com/nab138/iloader
+- iLoader 源码 operations.ts（sideload 动作）：https://github.com/nab138/iloader/blob/main/src/components/operations.ts
+- iLoader 源码 App.tsx（第 5 个按钮 import_ipa）：https://github.com/nab138/iloader/blob/main/src/App.tsx
+- 开发者模式（Apple 论坛）：https://developer.apple.com/forums/thread/716697
