@@ -45,11 +45,13 @@
 2. 按 **B** 分流：全 PASS → 维持 ADR-0001；任一 FAIL → 走回退并重开 ADR。
 3. 进 `/grill-with-docs` 定壳实现（签名、离线策略、桥能力清单）→ `/to-spec` → `/to-tickets` → `/implement`。
 
-## F. grilling 第一轮决策（2026-12-07）
+## F. grilling 定稿（2026-12-07）
 
 - **签名**：v1 **暂用 iLoader**（免费 Apple ID，7 天）；TrollStore 后续按需再评估。暂定，非 ADR。
-- **子应用管理**：v1 = **运行时输入相对路径**（同域，拼到 `https://virgosoy.github.io`）；**manifest（`apps.json`）驱动**=后续考虑。
-- **部署**：v1 = **每个子应用一个仓库**（各自 Pages 站点 `virgosoy.github.io/<repo>/`）；**单仓库多子路径**=后续考虑。
-- **数据隔离**：待定（Q4 未回答）。
-- **桥能力**：用户已构思，待列出具体清单。
-- **ADR-0001 待收窄**：措辞改为「宿主固定，路径可运行时输入」，避免与「运行时输入相对路径」冲突。
+- **子应用管理**：v1 = **运行时输入相对路径**（拼到固定宿主 `https://virgosoy.github.io`）；manifest（`apps.json`）驱动=后续。
+- **部署位置**：**不限**。单仓库子路径（`/pwa-plus/a`）与多仓库（`/repoA`）可并存，壳只认相对路径、不感知仓库结构。
+- **壳 UI**：地址栏 + 返回/刷新 + **最近访问**（本地存）。
+- **存储**：子应用**共享**默认存储（cookie/localStorage 共享），不做隔离。
+- **桥**：`open_external_link`（单向）+ `http_request`（请求/响应）；剪贴板/分享走 web API。协议用 `WKScriptMessageHandlerWithReply` + Promise。HTTP 任意 URL、GET/POST、文本、timeout、认证走 header、不碰 cookie。见 ADR-0002。
+- **离线**：SW-only，子应用自负，非绝对保证（iOS 可能驱逐缓存）。见 ADR-0003。
+- **ADR-0001**：已收窄为「宿主固定，路径可运行时输入」。

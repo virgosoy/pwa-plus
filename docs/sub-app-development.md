@@ -17,39 +17,55 @@
 1. **不需要 PWA**：不需要 `manifest.json`、不需要「可安装」。子应用就是普通 HTML/JS 网页。
 2. 子应用必须托管在**同一个注册域** `virgosoy.github.io` 下（App-Bound Domains 清单只含它）。
 3. 当前路径约定：`https://virgosoy.github.io/pwa-plus/<subpath>/`（每个子应用一个子路径目录）。
-4. **不能指向任意第三方 URL**：壳里访问清单外的域会被拦截（已验证）。子应用引用的资源也应来自同域或可信来源。
+4. **页面导航不能去外域**：壳里导航到清单外的域会被拦截（已验证）。但通过桥的 `http_request` 可以请求任意 URL 的**数据**（原生代理，不受 CORS 限制）——这是两回事：导航受限，取数据不受限。
 5. 已真机验证（E1–E4 全通过）：App-Bound Domains 下 **Service Worker 离线 + JS 桥可共存**、**一个域覆盖多个子路径**、**外域被拦**。
 
 ## 3. 桥 API（网页侧）
 
-壳已注册一个名为 `native` 的消息处理器。网页发送消息：
-
-```js
-window.webkit.messageHandlers.native.postMessage(body);
-```
-
-- `body` 是任意可 JSON 序列化的对象。
-- **必须做特性检测**：不在壳里（如电脑浏览器）时 `window.webkit` 为 `undefined`。
-
-推荐写法：
+壳注册一个名为 `native` 的消息处理器，采用**请求/响应**模型：调用返回 Promise。
 
 ```js
 const native = window.webkit?.messageHandlers?.native;
 
+// 不在壳里（电脑浏览器）时 native 为 undefined，要降级
 function callNative(action, payload) {
-  if (!native) return null; // 不在壳里，降级
-  native.postMessage({ action, payload });
-  return true;
+  if (!native) return Promise.reject(new Error("不在壳内"));
+  return native.postMessage({ action, payload });   // 返回 Promise
 }
-
-// 示例
-callNative("share", { url: location.href });
 ```
 
-**消息约定（建议）**：`{ action: string, payload?: any, id?: string }`。
-**返回值**：目前是单向 `postMessage`；若需要原生回传结果，壳侧要改用 `WKScriptMessageHandlerWithReply`（需壳配合，第二批再做）。
+- **必须做特性检测**：不在壳里时 `window.webkit` 为 `undefined`。
+- 消息体：`{ action: string, payload?: any }`。
+- 单向调用（如打开外部链接）忽略 Promise；需要结果的调用用 `await`。
 
-**可用 action 清单：待定**（见 §8），第一批要与壳一起定。
+### 3.1 `open_external_link`（单向）
+
+网页不能把外链交给 Safari（页面导航受 App-Bound 限制），所以走桥：
+
+```js
+callNative("open_external_link", { url: "https://example.com" });
+```
+
+### 3.2 `http_request`（请求/响应，绕过跨域）
+
+原生用 URLSession 发请求，**不受浏览器 CORS 限制**。
+
+```js
+const res = await callNative("http_request", {
+  method: "POST",
+  url: "https://api.example.com/data",
+  headers: { "Content-Type": "application/json", Authorization: "Bearer xxx" },
+  body: JSON.stringify({ a: 1 }),   // 文本
+  timeout: 15000
+});
+// res = { status, headers, body }   // body 为文本
+```
+
+约定：
+- 支持 GET / POST；`headers` 由网页**任意自定义**——认证就是网页自己放 token/header。
+- **桥不转发、不同步 cookie**：不要依赖 web view 的登录态。
+- 返回 `status` / `headers` / `body`（文本）；二进制（图片/文件）暂不支持。
+- 出错时 Promise reject。
 
 ## 4. 离线（可选，按需添加）
 
@@ -82,11 +98,13 @@ navigator.serviceWorker.register('./sw.js');
 - **不要加载第三方不可信脚本**：网页里的脚本能调用桥，等于能触发原生能力。
 - 壳侧应对 `action` 做**白名单校验**，别让网页随意调用危险原生 API（文件、剪贴板、分享等要有边界）。
 
-## 8. 待定 / 需与壳一起决定
+## 8. 已定的桥约定（v1）
 
-- 第一批原生能力清单（剪贴板 / 分享 / 文件 / 通知 / 相机 / 生物识别…）。
-- 消息协议是否加 `id` + 回调，是否改用 reply handler 实现同步返回。
-- 是否抽一个共享 JS SDK（把 `postMessage` 封装成 `native.share()` / `native.clipboard.write()` 等）。
+- 仅两项能力：`open_external_link`（单向）、`http_request`（请求/响应）。
+- 剪贴板、系统分享**不走桥**，用网页自带 API。
+- 协议：`WKScriptMessageHandlerWithReply`，调用返回 Promise。
+- 详见 `docs/adr/0002-bridge-capabilities-and-protocol.md`。
+- 后续可加：manifest（`apps.json`）驱动的子应用清单、二进制请求、更多原生能力。
 
 > 在这些定下来之前，网页侧按 §3 的 `{action, payload}` 约定写即可，壳侧再对接。
 
