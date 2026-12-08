@@ -1,0 +1,113 @@
+import Foundation
+
+/// Errors returned by `ShellCore.resolvePath`.
+public enum PathError: Error, Equatable, LocalizedError {
+    /// The user submitted an empty (or whitespace-only) path.
+    case emptyInput
+    /// The input points at a host other than the fixed host.
+    case externalHost(String)
+    /// The input uses a scheme other than HTTPS.
+    case unsupportedScheme(String)
+    /// The input contains `.` or `..` path segments.
+    case pathTraversal
+    /// The input cannot be turned into a valid fixed-host URL.
+    case invalidInput
+
+    public var errorDescription: String? {
+        switch self {
+        case .emptyInput:
+            return "请输入相对路径，例如 /pwa-plus/a"
+        case .externalHost(let host):
+            return "只允许打开固定宿主 \(ShellCore.fixedHost)，不能打开 \(host)"
+        case .unsupportedScheme(let scheme):
+            return "只支持 HTTPS 地址，不支持 \(scheme)"
+        case .pathTraversal:
+            return "路径中不能包含 . 或 .. 段"
+        case .invalidInput:
+            return "路径格式无效"
+        }
+    }
+}
+
+/// Pure Swift shell logic: path resolution and (later) bridge dispatch.
+/// Deliberately free of WebKit/UIKit so it can be tested without a simulator.
+public struct ShellCore {
+    /// The only host the shell is allowed to load (ADR-0001).
+    public static let fixedHost = "virgosoy.github.io"
+    public static let fixedHostURL = URL(string: "https://\(fixedHost)")!
+
+    public init() {}
+
+    /// Resolve user input (a relative path, possibly with query/fragment) to a
+    /// URL on the fixed host. Absolute URLs are accepted only when they already
+    /// point at the fixed host over HTTPS.
+    public func resolvePath(_ input: String) throws -> URL {
+        let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { throw PathError.emptyInput }
+        guard !trimmed.contains("\\") else { throw PathError.invalidInput }
+        guard !trimmed.unicodeScalars.contains(where: { $0.value < 0x20 || $0.value == 0x7F }) else {
+            throw PathError.invalidInput
+        }
+        guard let components = URLComponents(string: trimmed) else { throw PathError.invalidInput }
+
+        let path: String
+        let query: String?
+        let fragment: String?
+
+        if components.scheme != nil {
+            let scheme = components.scheme ?? ""
+            guard scheme.lowercased() == "https" else { throw PathError.unsupportedScheme(scheme) }
+            guard let host = components.host, !host.isEmpty else { throw PathError.invalidInput }
+            guard host.lowercased() == Self.fixedHost else { throw PathError.externalHost(host) }
+            guard components.user == nil, components.password == nil else { throw PathError.invalidInput }
+            guard components.port == nil || components.port == 443 else { throw PathError.invalidInput }
+            path = components.percentEncodedPath
+            query = components.percentEncodedQuery
+            fragment = components.percentEncodedFragment
+        } else if let host = components.host {
+            // Protocol-relative URL such as `//example.com/path`.
+            guard host.lowercased() == Self.fixedHost else { throw PathError.externalHost(host) }
+            path = components.percentEncodedPath
+            query = components.percentEncodedQuery
+            fragment = components.percentEncodedFragment
+        } else {
+            path = components.percentEncodedPath
+            query = components.percentEncodedQuery
+            fragment = components.percentEncodedFragment
+        }
+
+        let normalizedPath = path.hasPrefix("/") ? path : "/" + path
+        try validate(path: normalizedPath)
+
+        var target = URLComponents()
+        target.scheme = "https"
+        target.host = Self.fixedHost
+        target.percentEncodedPath = normalizedPath
+        target.percentEncodedQuery = query
+        target.percentEncodedFragment = fragment
+
+        guard let url = target.url,
+              url.scheme?.lowercased() == "https",
+              url.host?.lowercased() == Self.fixedHost else {
+            throw PathError.invalidInput
+        }
+        return url
+    }
+
+    /// Reject dot segments, including percent-encoded ones, and escapes that
+    /// would change how WebKit splits the path.
+    private func validate(path: String) throws {
+        for segment in path.split(separator: "/", omittingEmptySubsequences: false) {
+            guard let decoded = String(segment).removingPercentEncoding else {
+                throw PathError.invalidInput
+            }
+            let normalized = decoded.lowercased()
+            if normalized == "." || normalized == ".." {
+                throw PathError.pathTraversal
+            }
+            if decoded.contains("/") || decoded.contains("\\") {
+                throw PathError.invalidInput
+            }
+        }
+    }
+}

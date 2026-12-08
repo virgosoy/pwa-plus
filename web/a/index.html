@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pwa-plus 默认子应用</title>
+</head>
+<body>
+<h1>默认子应用已加载</h1>
+<p>当前 URL：<code id="url"></code></p>
+<p>壳里看到这页，说明「CI 构建 → iLoader 安装 → 固定宿主页面加载」链路已通。</p>
+<p><a href="https://example.com/">外域链接（壳内应被拦截）</a></p>
+<script>document.getElementById('url').textContent = location.href;</script>
+</body>
+</html>

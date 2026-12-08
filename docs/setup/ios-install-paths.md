@@ -13,7 +13,7 @@
 - 16.0 beta 6 – 16.6.1 这一档，安装工具是 **`TrollInstallerX`**。
 - **不需要**额外的 persistence helper 步骤（那步只针对 16.5.1 的 A15/A16、以及 16.6–16.6.1 的 A12+）。
 - 特殊包 `TrollInstallerX-20D50.ipa` 只用于「黄色 iPhone 14 / 14 Plus 且系统为 16.3（20D50）」，本例**不用**，用标准版。
-- 我们的 `ABTest-unsigned.ipa` 是**未签名包**：Sideloadly 会帮你签名，TrollStore 装的时候自己签。两者都能装未签名 IPA。
+- 我们的 `PwaPlus-unsigned.ipa` 是**未签名包**：Sideloadly 会帮你签名，TrollStore 装的时候自己签。两者都能装未签名 IPA。
 
 ## 0.1 找 IPA（从 GitHub Actions 下载）
 
@@ -21,10 +21,10 @@
 
 1. 打开仓库 `github.com/virgosoy/pwa-plus` → 顶部 **Actions**。
 2. 左侧选 **build-ios** → 点最新带**绿勾**的运行记录。
-3. 拉到底部 **Artifacts** → 点 **`ABTest-unsigned-ipa`**（下载得到 `.zip`）。
-4. 解压 → 得到 **`ABTest-unsigned.ipa`**。
+3. 拉到底部 **Artifacts** → 点 **`PwaPlus-unsigned-ipa`**（下载得到 `.zip`）。
+4. 解压 → 得到 **`PwaPlus-unsigned.ipa`**。
 
-- 命令行：`gh run download -n ABTest-unsigned-ipa`
+- 命令行：`gh run download -n PwaPlus-unsigned-ipa`
 - artifact 默认保留 90 天。该 ipa **未签名**，由安装工具在安装时签名。
 
 ## 0.2 开发者模式（iOS 16+，默认隐藏）
@@ -56,11 +56,11 @@
 
 1. Windows 安装 **iTunes**（从 apple.com 下，不用 Microsoft Store 版）和 **Sideloadly**（sideloadly.io）。
 2. USB 连 iPhone，手机上点「信任这台电脑」。
-3. 打开 Sideloadly，把 `ABTest-unsigned.ipa` 拖进去。
+3. 打开 Sideloadly，把 `PwaPlus-unsigned.ipa` 拖进去。
 4. 填 Apple ID，点 **Start**，按提示输密码 / 双重认证。
 5. 手机上：**设置 → 通用 → VPN 与设备管理** → 信任开发者证书。
 6. **开开发者模式**（iOS 16+ 必需）：设置 → 隐私与安全性 → **开发者模式** → 开 → 重启。
-7. 主屏出现 `ABTest`，即可运行。**7 天后失效**，重签即可。
+7. 主屏出现 `PwaPlus`，即可运行。**7 天后失效**，重签即可。
 
 ---
 
@@ -104,7 +104,7 @@
 4. 左侧栏**登录 Apple ID**（建议小号）。
 5. 在 **Devices** 面板选中设备。
 6. 点第 5 个按钮 **Import IPA**（中文界面可能标注为「导入 IPA」）。
-7. 文件框选 `ABTest-unsigned.ipa`（只列 `.ipa`）。
+7. 文件框选 `PwaPlus-unsigned.ipa`（只列 `.ipa`）。
 8. 等进度走完 install。
 9. 手机：设置 → 通用 → **VPN 与设备管理** → 信任证书。
 10. 首次打开触发**开发者模式** → 按 0.2 开启 → 重启 → 打开。
@@ -119,7 +119,7 @@
 
 1. 打开 **TrollStore**。
 2. 点右上角 **「+」** → **Install IPA File**。
-3. 在「文件」里选 `ABTest-unsigned.ipa` → 装。
+3. 在「文件」里选 `PwaPlus-unsigned.ipa` → 装。
 4. TrollStore 自己签名，**永久有效**，不受 7 天限制。
 
 > 备选：在「文件」App 里长按 `.ipa` → 共享 → TrollStore。

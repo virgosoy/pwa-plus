@@ -1,0 +1,45 @@
+# XcodeGen project definition. Run `xcodegen generate` in this directory.
+#
+# The build essentials below were verified by the throwaway prototype
+# (prototype/app-bound-domains-sw on the prototype branch):
+# - explicit @main entry (XcodeGen does not generate Xcode's App.swift)
+# - Info.plist path outside `sources` so it is not bundled twice
+# - explicit shared scheme so `xcodebuild -scheme PwaPlus` works in CI
+name: PwaPlus
+options:
+  bundleIdPrefix: com.virgosoy
+  deploymentTarget:
+    iOS: "16.1"
+packages:
+  ShellCore:
+    path: ShellCore
+targets:
+  PwaPlus:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+    info:
+      path: Info.plist
+      properties:
+        UILaunchScreen: {}
+        WKAppBoundDomains:
+          - virgosoy.github.io
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.virgosoy.pwaplus
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_VERSION: "5.0"
+    dependencies:
+      - package: ShellCore
+schemes:
+  PwaPlus:
+    build:
+      targets:
+        PwaPlus: all
+    run:
+      config: Debug
+    archive:
+      config: Release

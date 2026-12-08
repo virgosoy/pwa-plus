@@ -1,2 +1,12 @@
 # Local Claude Code MCP config (contains API keys)
 .mcp.json
+
+# Xcode / XcodeGen generated output
+ios/*.xcodeproj
+ios/Info.plist
+ios/build/
+ios/Payload/
+ios/*.ipa
+ios/ShellCore/.build/
+ios/ShellCore/.swiftpm/
+.DS_Store
