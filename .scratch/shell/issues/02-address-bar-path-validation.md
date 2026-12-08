@@ -15,3 +15,4 @@
 ## Comments
 
 - 2026-12-08：开始实现（与 01 的设备验收并行）。地址栏接入 `ShellCore.resolvePath`，失败时显示 `PathError` 的中文提示且保留当前页；示例页新增 `web/b/`，用同域链接和共享 `localStorage` 计数验证跳转与登录态共享。待真机手动测试后再勾选。
+- 2026-12-08（续）：地址栏随同域导航同步并清除旧错误；`WKNavigationDelegate` 只放行固定宿主的 http(s) 导航；新增 `ShellCore.isOnFixedHost` 及单测。提交 afb7657、5be807d；本地 19 个用例全过。
