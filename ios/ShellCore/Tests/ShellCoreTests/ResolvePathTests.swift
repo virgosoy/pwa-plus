@@ -104,6 +104,26 @@ final class ResolvePathTests: XCTestCase {
         }
     }
 
+    // MARK: - Navigation policy
+
+    func testAllowsURLOnFixedHost() throws {
+        let url = try XCTUnwrap(URL(string: "https://virgosoy.github.io/pwa-plus/b/"))
+
+        XCTAssertTrue(core.isOnFixedHost(url))
+    }
+
+    func testRejectsExternalURLForNavigation() throws {
+        let url = try XCTUnwrap(URL(string: "https://example.com/"))
+
+        XCTAssertFalse(core.isOnFixedHost(url))
+    }
+
+    func testRejectsNonHTTPSURLForNavigation() throws {
+        let url = try XCTUnwrap(URL(string: "http://virgosoy.github.io/pwa-plus/a"))
+
+        XCTAssertFalse(core.isOnFixedHost(url))
+    }
+
     // MARK: - Helpers
 
     private func assertThrows(

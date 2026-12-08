@@ -81,6 +81,11 @@ public struct ShellCore {
         return url
     }
 
+    /// Whether a URL may be navigated inside the shell: HTTPS on the fixed host.
+    public func isOnFixedHost(_ url: URL) -> Bool {
+        url.scheme?.lowercased() == "https" && url.host?.lowercased() == Self.fixedHost
+    }
+
     /// Reject dot segments, including percent-encoded ones, and escapes that
     /// would change how WebKit splits the path.
     private func validate(path: String) throws {

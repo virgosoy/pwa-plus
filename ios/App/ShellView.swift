@@ -6,32 +6,31 @@ struct ShellView: View {
     /// The default sub-app opened on launch. `web/a/` is published by the
     /// deploy-pages workflow at this path.
     private static let defaultPath = "/pwa-plus/a/"
-    private static let defaultURL = try! ShellCore().resolvePath(defaultPath)
+    private static let core = ShellCore()
+    private static let defaultURL = try! core.resolvePath(defaultPath)
 
-    private let core = ShellCore()
-
-    @State private var address: String
+    @State private var pathInput: String
     @State private var url: URL
     @State private var loadToken = 0
     @State private var errorMessage: String?
 
     init() {
-        _address = State(initialValue: Self.defaultPath)
+        _pathInput = State(initialValue: Self.defaultPath)
         _url = State(initialValue: Self.defaultURL)
     }
 
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
-                TextField("相对路径，如 /pwa-plus/a", text: $address)
+                TextField("相对路径，如 /pwa-plus/a", text: $pathInput)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .keyboardType(.URL)
                     .submitLabel(.go)
                     .textFieldStyle(.roundedBorder)
-                    .onSubmit(open)
+                    .onSubmit(submitPath)
 
-                Button("打开", action: open)
+                Button("打开", action: submitPath)
                     .buttonStyle(.borderedProminent)
             }
             .padding(8)
@@ -47,18 +46,36 @@ struct ShellView: View {
 
             Divider()
 
-            ShellWebView(url: url, loadToken: loadToken)
+            ShellWebView(url: url, loadToken: loadToken, onNavigate: handleNavigation)
                 .ignoresSafeArea(edges: .bottom)
         }
     }
 
-    private func open() {
+    private func submitPath() {
         do {
-            url = try core.resolvePath(address)
+            url = try Self.core.resolvePath(pathInput)
             loadToken += 1
             errorMessage = nil
         } catch {
             errorMessage = error.localizedDescription
         }
+    }
+
+    /// Keep the address bar in step with same-domain links tapped in the page.
+    private func handleNavigation(_ navigatedURL: URL) {
+        pathInput = Self.relativeText(for: navigatedURL)
+        errorMessage = nil
+    }
+
+    private static func relativeText(for url: URL) -> String {
+        guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
+            return url.absoluteString
+        }
+        components.scheme = nil
+        components.host = nil
+        components.port = nil
+        components.user = nil
+        components.password = nil
+        return components.string ?? url.path
     }
 }
