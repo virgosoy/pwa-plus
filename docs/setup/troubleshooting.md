@@ -14,6 +14,7 @@
   - `Info.plist` 落在 `sources` 目录里会被当资源重复打包 → 已移到 sources 外（`info.path`）。
   - 缺显式共享 scheme → `xcodebuild -scheme` 找不到 → 已在 `project.yml` 声明 scheme。
 - **回退**：如果 CI 反复失败且日志难读，本地用 Mac + Xcode 直接打开 `ios/PwaPlus.xcodeproj` Run，先把编译问题定位掉，再回到 CI。
+- **已遇到过：任务排队 15 分钟后被取消，没有任何 step**。注解为 `The job was not acquired by Runner of type hosted`，原因是 `macos-latest`（macOS 26 arm64）容量紧张。修复：测试 job 改到 `ubuntu-24.04`（自带 Swift），构建 job 改到 Intel 的 `macos-15-intel`。
 
 ## 2. Pages 部署（`deploy-pages`）
 

@@ -8,7 +8,8 @@ on:
 
 jobs:
   test-shell-core:
-    runs-on: macos-latest
+    # Pure Foundation; Ubuntu ships Swift and avoids the macOS arm64 queue.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 
@@ -18,7 +19,9 @@ jobs:
 
   build-unsigned-ipa:
     needs: test-shell-core
-    runs-on: macos-latest
+    # macos-latest is macOS 26 arm64, which has had long capacity queues.
+    # Pin the Intel image; it ships Xcode 16.4.
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
 
