@@ -6,7 +6,7 @@
 
 **Status:** ready-for-agent
 
-- [ ] CI（GitHub Actions）构建出未签名 IPA；本机无 Mac，构建在 CI 完成
+- [x] CI（GitHub Actions）构建出未签名 IPA；本机无 Mac，构建在 CI 完成
 - [ ] 用 iLoader 安装成功，启动后能加载固定宿主上的默认页面
 - [ ] 固定宿主声明为 App-Bound Domain；壳内导航到外域被拦
 - [x] `ShellCore.resolvePath` 单测覆盖：合法多段路径、带查询参数、拒绝外域绝对 URL、空输入、路径穿越（`..`）
@@ -16,3 +16,4 @@
 
 - 2026-12-08：骨架已实现。`ios/ShellCore`（Swift Package，XCTest）本地 16 个用例全通过；`ios/project.yml` 生成 `PwaPlus` 工程（显式 `@main`、`Info.plist` 在 sources 外、显式 scheme、`WKAppBoundDomains`）；`web/a/` 为默认子应用页；新增 `build-ios` 与 `deploy-pages` 工作流。
 - 待人工验证：推送到 master 触发 CI → 下载 `PwaPlus-unsigned-ipa` → 用 iLoader 安装 → 打开默认页 `/pwa-plus/a/` → 点页内「外域链接」确认被拦。
+- 2026-12-09：CI 已通过（[run 48183633301](https://github.com/virgosoy/pwa-plus/actions/runs/48183633301)，提交 35e21f0）：`test-shell-core` 与 `build-unsigned-ipa` 均成功，artifact `PwaPlus-unsigned-ipa`（约 40 KB）；`deploy-pages` 同步成功，`/pwa-plus/a/` 与 `/b/` 均返回 200。剩余仅真机安装与拦截验证。
