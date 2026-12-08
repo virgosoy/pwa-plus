@@ -33,8 +33,8 @@ public enum PathError: Error, Equatable, LocalizedError {
 /// Deliberately free of WebKit/UIKit so it can be tested without a simulator.
 public struct ShellCore {
     /// The only host the shell is allowed to load (ADR-0001).
+    /// Must match `WKAppBoundDomains` in `ios/project.yml`.
     public static let fixedHost = "virgosoy.github.io"
-    public static let fixedHostURL = URL(string: "https://\(fixedHost)")!
 
     public init() {}
 
@@ -50,10 +50,6 @@ public struct ShellCore {
         }
         guard let components = URLComponents(string: trimmed) else { throw PathError.invalidInput }
 
-        let path: String
-        let query: String?
-        let fragment: String?
-
         if components.scheme != nil {
             let scheme = components.scheme ?? ""
             guard scheme.lowercased() == "https" else { throw PathError.unsupportedScheme(scheme) }
@@ -61,21 +57,12 @@ public struct ShellCore {
             guard host.lowercased() == Self.fixedHost else { throw PathError.externalHost(host) }
             guard components.user == nil, components.password == nil else { throw PathError.invalidInput }
             guard components.port == nil || components.port == 443 else { throw PathError.invalidInput }
-            path = components.percentEncodedPath
-            query = components.percentEncodedQuery
-            fragment = components.percentEncodedFragment
         } else if let host = components.host {
             // Protocol-relative URL such as `//example.com/path`.
             guard host.lowercased() == Self.fixedHost else { throw PathError.externalHost(host) }
-            path = components.percentEncodedPath
-            query = components.percentEncodedQuery
-            fragment = components.percentEncodedFragment
-        } else {
-            path = components.percentEncodedPath
-            query = components.percentEncodedQuery
-            fragment = components.percentEncodedFragment
         }
 
+        let path = components.percentEncodedPath
         let normalizedPath = path.hasPrefix("/") ? path : "/" + path
         try validate(path: normalizedPath)
 
@@ -83,8 +70,8 @@ public struct ShellCore {
         target.scheme = "https"
         target.host = Self.fixedHost
         target.percentEncodedPath = normalizedPath
-        target.percentEncodedQuery = query
-        target.percentEncodedFragment = fragment
+        target.percentEncodedQuery = components.percentEncodedQuery
+        target.percentEncodedFragment = components.percentEncodedFragment
 
         guard let url = target.url,
               url.scheme?.lowercased() == "https",

@@ -9,7 +9,7 @@
 
 ### 现象：`process completed with exit code 65`
 - **含义**：`exit code 65` 只是 `xcodebuild` 的通用失败码，真正原因在日志更上面带 **`error:`** 的行。
-- **已遇到过并已修复的原因**：**缺少 `@main` 入口**。XcodeGen 不会像 Xcode 模板那样生成 `App.swift`，没有入口点 → 链接失败 → 65。修复：在 `AppShell.swift` 补 `@main struct ...: App`。
+- **已遇到过并已修复的原因**：**缺少 `@main` 入口**。XcodeGen 不会像 Xcode 模板那样生成 `App.swift`，没有入口点 → 链接失败 → 65。修复：在 App 入口文件（原型 `AppShell.swift`；正式壳 `ios/App/PwaPlusApp.swift`）补 `@main struct ...: App`。
 - **其他已排除的隐患**：
   - `Info.plist` 落在 `sources` 目录里会被当资源重复打包 → 已移到 sources 外（`info.path`）。
   - 缺显式共享 scheme → `xcodebuild -scheme` 找不到 → 已在 `project.yml` 声明 scheme。
@@ -17,11 +17,13 @@
 
 ## 2. Pages 部署（`deploy-pages`）
 
+- **前提**：**Settings → Pages → Build and deployment → Source** 必须选 **GitHub Actions**（不是 Deploy from a branch），否则工作流不会上线。
+
 ### 现象：`Branch "..." is not allowed to deploy to github-pages due to environment protection rules.`
 - **原因**：`github-pages` 环境自带「部署分支保护规则」，默认只放行默认/受保护分支。
 - **回退（一次性）**：**Settings → Environments → `github-pages` → Deployment branches → `All branches`**（或新增当前分支的规则）→ 回到失败 run 点 **Re-run failed jobs**。
 - **长期做法**：产品化后从 `master`（默认分支）部署，就不用改这条规则。
-- **验证成功**：浏览器打开 `https://virgosoy.github.io/pwa-plus/a/`，能显示「App-Bound + SW + 桥 测试页」即部署成功。
+- **验证成功**：浏览器打开 `https://virgosoy.github.io/pwa-plus/a/`，能显示「默认子应用已加载」即部署成功。
 
 ## 3. 设备安装（Sideloadly / iLoader / TrollStore）
 
@@ -30,7 +32,7 @@
 - **jailbreaks.app 装不上 / 没签名** → 改走 **PlumeImpactor**（安装文档路径 3）。
 - **卡在 "Exploiting Kernel"** → 正常现象，重启重来。
 - **App 打不开 / 提示「无法验证」** → 信任证书（设置 → 通用 → VPN 与设备管理）+ 打开开发者模式。
-- **App 打开白屏** → 不是安装问题，是测试页没发到 Pages（看第 2 节）。
+- **App 打开白屏** → 不是安装问题，是默认页没发到 Pages（看第 2 节）。
 
 ## 4. 原型验证结论的回退（关键）
 

@@ -13,7 +13,7 @@
 | `exit code 65` | 缺 `@main` 入口（XcodeGen 不生成 Xcode 模板的 `App.swift`） | 在 `AppShell.swift` 补 `@main struct ...: App`。**已修** |
 | 构建报 Info.plist 重复 | `Info.plist` 生成在 `sources` 目录内，被当资源重复打包 | `project.yml` 的 `info.path` 放到 sources 外。**已修** |
 | `xcodebuild -scheme` 找不到 scheme | 未声明共享 scheme | `project.yml` 显式声明 `schemes`。**已修** |
-| CI 日志难读、反复失败 | — | 本地 Mac 打开 `ABTest.xcodeproj` 直接 Run，先定位编译错误 |
+| CI 日志难读、反复失败 | — | 本地 Mac 打开 `ios/PwaPlus.xcodeproj` 直接 Run，先定位编译错误 |
 
 ## B. 壳实现层（WKWebView）—— 最关键
 
