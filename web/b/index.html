@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pwa-plus 子应用 b</title>
+</head>
+<body>
+<h1>子应用 b</h1>
+<p>当前 URL：<code id="url"></code></p>
+<p>共享 localStorage 计数：<b id="count"></b></p>
+<p><a href="../a/">同域链接：切回子应用 a</a></p>
+<p><a href="https://example.com/">外域链接（壳内应被拦截）</a></p>
+<script>
+document.getElementById('url').textContent = location.href;
+const KEY = 'pwa-plus-demo-count';
+const count = Number(localStorage.getItem(KEY) || '0') + 1;
+localStorage.setItem(KEY, String(count));
+document.getElementById('count').textContent = count;
+</script>
+</body>
+</html>

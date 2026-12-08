@@ -6,6 +6,9 @@ import WebKit
 /// this view only applies the configuration the shell needs.
 struct ShellWebView: UIViewRepresentable {
     let url: URL
+    /// Bumped by the address bar so re-opening the last loaded URL still
+    /// triggers a navigation after the page itself navigated elsewhere.
+    let loadToken: Int
 
     func makeUIView(context: Context) -> WKWebView {
         let configuration = WKWebViewConfiguration()
@@ -18,12 +21,16 @@ struct ShellWebView: UIViewRepresentable {
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.load(URLRequest(url: url))
         context.coordinator.loadedURL = url
+        context.coordinator.loadToken = loadToken
         return webView
     }
 
     func updateUIView(_ webView: WKWebView, context: Context) {
-        guard context.coordinator.loadedURL != url else { return }
+        guard context.coordinator.loadedURL != url || context.coordinator.loadToken != loadToken else {
+            return
+        }
         context.coordinator.loadedURL = url
+        context.coordinator.loadToken = loadToken
         webView.load(URLRequest(url: url))
     }
 
@@ -31,5 +38,6 @@ struct ShellWebView: UIViewRepresentable {
 
     final class Coordinator {
         var loadedURL: URL?
+        var loadToken = 0
     }
 }
