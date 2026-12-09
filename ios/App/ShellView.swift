@@ -105,6 +105,12 @@ struct ShellView: View {
                 action: webController.goBack
             )
             navigationButton(
+                systemImage: "chevron.forward",
+                label: "前进",
+                isEnabled: webController.canGoForward,
+                action: webController.goForward
+            )
+            navigationButton(
                 systemImage: "arrow.clockwise",
                 label: "刷新",
                 action: webController.reload

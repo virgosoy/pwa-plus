@@ -9,15 +9,20 @@ final class ShellWebController: ObservableObject {
     /// Mirrors `WKWebView.canGoBack` so the back button can be disabled when
     /// there is nowhere to go.
     @Published private(set) var canGoBack = false
+    /// Mirrors `WKWebView.canGoForward` for the forward button.
+    @Published private(set) var canGoForward = false
 
     private weak var webView: WKWebView?
     private var canGoBackObservation: NSKeyValueObservation?
+    private var canGoForwardObservation: NSKeyValueObservation?
 
     func attach(_ webView: WKWebView) {
         self.webView = webView
-        canGoBackObservation = webView.observe(\.canGoBack, options: [.initial, .new]) { [weak self] webView, _ in
-            let canGoBack = webView.canGoBack
-            DispatchQueue.main.async { self?.canGoBack = canGoBack }
+        canGoBackObservation = observe(webView, \.canGoBack) { [weak self] in
+            self?.canGoBack = $0
+        }
+        canGoForwardObservation = observe(webView, \.canGoForward) { [weak self] in
+            self?.canGoForward = $0
         }
     }
 
@@ -26,7 +31,24 @@ final class ShellWebController: ObservableObject {
         webView.goBack()
     }
 
+    func goForward() {
+        guard let webView, webView.canGoForward else { return }
+        webView.goForward()
+    }
+
     func reload() {
         webView?.reload()
+    }
+
+    /// KVO delivery thread is unspecified; always publish on the main queue.
+    private func observe(
+        _ webView: WKWebView,
+        _ keyPath: KeyPath<WKWebView, Bool>,
+        update: @escaping (Bool) -> Void
+    ) -> NSKeyValueObservation {
+        webView.observe(keyPath, options: [.initial, .new]) { webView, _ in
+            let value = webView[keyPath: keyPath]
+            DispatchQueue.main.async { update(value) }
+        }
     }
 }
