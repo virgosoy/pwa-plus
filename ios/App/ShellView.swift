@@ -10,6 +10,7 @@ struct ShellView: View {
     private static let defaultURL = try! core.resolvePath(defaultPath)
 
     @StateObject private var webController = ShellWebController()
+    @StateObject private var recentVisits = RecentVisitsModel()
     @State private var pathInput: String
     @State private var url: URL
     @State private var loadToken = 0
@@ -45,6 +46,10 @@ struct ShellView: View {
                     .padding(.bottom, 8)
             }
 
+            if !recentVisits.paths.isEmpty {
+                recentVisitsBar
+            }
+
             Divider()
 
             ShellWebView(
@@ -57,6 +62,37 @@ struct ShellView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             navigationBar
         }
+    }
+
+    /// Recently loaded sub-app paths, newest first. Tapping one re-opens it.
+    private var recentVisitsBar: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("最近访问")
+                .font(.caption2)
+                .foregroundColor(.secondary)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(recentVisits.paths, id: \.self) { path in
+                        Button {
+                            open(path)
+                        } label: {
+                            Text(path)
+                                .font(.footnote)
+                                .lineLimit(1)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 6)
+                                .background(Capsule().fill(Color.secondary.opacity(0.15)))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("打开 \(path)")
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 12)
+        .padding(.bottom, 8)
     }
 
     /// Browser-style back/reload controls under the web view.
@@ -96,8 +132,13 @@ struct ShellView: View {
     }
 
     private func submitPath() {
+        open(pathInput)
+    }
+
+    private func open(_ path: String) {
         do {
-            url = try Self.core.resolvePath(pathInput)
+            url = try Self.core.resolvePath(path)
+            pathInput = path
             loadToken += 1
             errorMessage = nil
         } catch {
@@ -105,21 +146,13 @@ struct ShellView: View {
         }
     }
 
-    /// Keep the address bar in step with same-domain links tapped in the page.
+    /// Keep the address bar in step with same-domain links tapped in the page
+    /// and remember every successfully loaded fixed-host path.
     private func handleNavigation(_ navigatedURL: URL) {
-        pathInput = Self.relativeText(for: navigatedURL)
+        guard Self.core.isOnFixedHost(navigatedURL) else { return }
+        let path = Self.core.relativePath(for: navigatedURL)
+        pathInput = path
+        recentVisits.record(path)
         errorMessage = nil
-    }
-
-    private static func relativeText(for url: URL) -> String {
-        guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
-            return url.absoluteString
-        }
-        components.scheme = nil
-        components.host = nil
-        components.port = nil
-        components.user = nil
-        components.password = nil
-        return components.string ?? url.path
     }
 }

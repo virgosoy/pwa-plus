@@ -86,6 +86,21 @@ public struct ShellCore {
         url.scheme?.lowercased() == "https" && url.host?.lowercased() == Self.fixedHost
     }
 
+    /// The address-bar / recent-visits form of a loaded URL: scheme and host
+    /// stripped, path, query and fragment kept exactly as navigated.
+    public func relativePath(for url: URL) -> String {
+        guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
+            return url.absoluteString
+        }
+        components.scheme = nil
+        components.host = nil
+        components.port = nil
+        components.user = nil
+        components.password = nil
+        let relative = components.string ?? url.path
+        return relative.isEmpty ? "/" : relative
+    }
+
     /// Reject dot segments, including percent-encoded ones, and escapes that
     /// would change how WebKit splits the path.
     private func validate(path: String) throws {

@@ -104,6 +104,32 @@ final class ResolvePathTests: XCTestCase {
         }
     }
 
+    // MARK: - Relative path for display and recent visits
+
+    func testRelativePathStripsOrigin() throws {
+        let url = try XCTUnwrap(URL(string: "https://virgosoy.github.io/pwa-plus/a/"))
+
+        XCTAssertEqual(core.relativePath(for: url), "/pwa-plus/a/")
+    }
+
+    func testRelativePathKeepsQueryAndFragment() throws {
+        let url = try XCTUnwrap(URL(string: "https://virgosoy.github.io/pwa-plus/a?tab=one#top"))
+
+        XCTAssertEqual(core.relativePath(for: url), "/pwa-plus/a?tab=one#top")
+    }
+
+    func testRelativePathKeepsPercentEncoding() throws {
+        let url = try XCTUnwrap(URL(string: "https://virgosoy.github.io/pwa-plus/a%20b"))
+
+        XCTAssertEqual(core.relativePath(for: url), "/pwa-plus/a%20b")
+    }
+
+    func testRelativePathForHostRootIsSlash() throws {
+        let url = try XCTUnwrap(URL(string: "https://virgosoy.github.io"))
+
+        XCTAssertEqual(core.relativePath(for: url), "/")
+    }
+
     // MARK: - Navigation policy
 
     func testAllowsURLOnFixedHost() throws {

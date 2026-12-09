@@ -36,7 +36,7 @@
 
 ## 2. 地址栏输入规则（`ShellCore.resolvePath`）
 
-精确规则以 `ios/ShellCore/Sources/ShellCore/ShellCore.swift` 与 `ios/ShellCore/Tests/ShellCoreTests/ResolvePathTests.swift` 为准（19 个用例）。
+精确规则以 `ios/ShellCore/Sources/ShellCore/ShellCore.swift` 与 `ios/ShellCore/Tests/ShellCoreTests/ResolvePathTests.swift` 为准（23 个用例）。
 
 ### 2.1 拒绝
 
@@ -94,7 +94,7 @@
 - 产品规则：`.scratch/shell/spec.md`
 - 平台事实：`docs/research/pwa-plus-technical-facts.md`
 - 子应用交接：`docs/sub-app-development.md`
-- 实现：`ios/project.yml`、`ios/App/ShellWebView.swift`、`ios/App/ShellWebController.swift`、`ios/ShellCore/Sources/ShellCore/ShellCore.swift`
+- 实现：`ios/project.yml`、`ios/App/ShellView.swift`、`ios/App/ShellWebView.swift`、`ios/App/ShellWebController.swift`、`ios/App/RecentVisitsModel.swift`、`ios/ShellCore/Sources/ShellCore/ShellCore.swift`、`ios/ShellCore/Sources/ShellCore/RecentVisits.swift`
 - 可执行规格：`ios/ShellCore/Tests/ShellCoreTests/ResolvePathTests.swift`
 - 离线自检页：`web/sw/`
 - 验收与故障：`.scratch/shell/issues/`、`docs/setup/ios-install-paths.md`、`docs/setup/troubleshooting.md`
