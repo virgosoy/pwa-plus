@@ -9,7 +9,7 @@
 - [x] 网页调用桥返回 Promise，可 `await`
 - [x] `open_external_link` 在 Safari 打开给定 URL
 - [x] 未知 `action` 以错误 reject
-- [ ] 示例页面在普通浏览器中能降级（无 `window.webkit` 不抛错）
+- [x] 示例页面在普通浏览器中能降级（无 `window.webkit` 不抛错）
 - [x] `ShellCore.handle` 有单测：分发到正确能力、未知 action 报错
 
 ## Comments
@@ -23,3 +23,4 @@
   - 待真机验证：Promise 可 `await`、Safari 打开外链、未知 action reject、普通浏览器降级；CI/部署待推送后确认。
 - 2026-12-09（review）：按双轴评审补强：消息边界只接受固定宿主主 frame（`WKFrameInfo.isMainFrame` + `securityOrigin.host`），作为 App-Bound 之外的第二道防线；补 `capabilityUnavailable` 单测（BridgeTests 共 8 个）；修正文档中 `UIApplication.open` 的过时描述，并统一「单向调用也可 `await`」的表述。
 - 2026-12-09：真机验证（iPhone 14 / iOS 16.1.1，07 冒烟同一次运行）：桥页面显示「壳内 — 桥可用」，`await` 调用成功；`open_external_link` 拉起 Safari；未知 action 由 `BridgeTests.testUnknownActionRejects` 覆盖，`ShellCore.handle` 另有分发/消息体单测。勾选 1、2、3、5。剩余第 4 项（普通浏览器降级）待用 Safari 或桌面浏览器打开 `https://virgosoy.github.io/pwa-plus/bridge/` 确认顶部显示「普通浏览器 — 不在壳内」且点击不抛错。
+- 2026-12-09：补测通过：在普通浏览器打开桥示例页，顶部显示「普通浏览器 — 不在壳内，桥不可用（将演示降级）」，点击按钮走降级路径、不抛错。勾选第 4 项，本工单 5 项全部完成。

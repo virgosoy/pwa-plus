@@ -6,7 +6,7 @@
 
 **Status:** ready-for-agent
 
-- [ ] 网页经桥发 GET/POST 到不带 CORS 头的接口，能拿到数据
+- [x] 网页经桥发 GET/POST 到不带 CORS 头的接口，能拿到数据
 - [x] 支持自定义 headers（含 token）、文本 body、timeout
 - [x] 返回 status / headers / 文本 body；失败或超时 reject
 - [x] 不转发、不同步 cookie（URLSession 关闭自动 cookie）
@@ -24,4 +24,5 @@
   - 待真机验证：通过桥请求一个无 CORS 头的接口并拿到数据（GET 与 POST），以及真机上的超时/失败 reject。
 - 2026-12-09：真机验证（iPhone 14 / iOS 16.1.1，07 冒烟同一次运行）：GET `https://www.baidu.com/`（无 CORS 头）status 200 拿到 HTML；默认镜像 GET/POST 均 200（GET 回显 `X-Demo`，POST 回显 JSON body）；`https://nonexistent.invalid/` 网络失败 reject。
   - 超时步骤的异常已查实为镜像行为：`/delay/20` 被截到约 10.2s，短于页面 15s 超时，所以显示「完成」；手册已改用不可路由的 `https://192.0.2.1/` 触发超时，`URLError.timedOut` 另有单测覆盖。
-  - 第 1 项保持未勾：GET 到无 CORS 站点已验，POST 是在带 CORS 头的镜像上验的；把 URL 改成 `https://www.baidu.com/` 再点一次 POST 即可严格覆盖该条。其余 4 项已勾。
+  - 第 1 项当时未勾：GET 到无 CORS 站点已验，POST 是在带 CORS 头的镜像上验的；把 URL 改成 `https://www.baidu.com/` 再点一次 POST 即可严格覆盖该条。其余 4 项已勾。
+- 2026-12-09：补测通过：桥页面把 URL 改成 `https://www.baidu.com/`（无 CORS 头）点 POST，成功拿到 status 与响应数据。勾选第 1 项，本工单 5 项全部完成。
