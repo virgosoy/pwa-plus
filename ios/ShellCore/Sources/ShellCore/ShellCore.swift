@@ -36,7 +36,17 @@ public struct ShellCore {
     /// Must match `WKAppBoundDomains` in `ios/project.yml`.
     public static let fixedHost = "virgosoy.github.io"
 
-    public init() {}
+    /// Native adapter for the `open_external_link` capability, or `nil` for a
+    /// path-resolution-only core.
+    let linkOpener: ExternalLinkOpening?
+
+    public init() {
+        linkOpener = nil
+    }
+
+    public init(linkOpener: ExternalLinkOpening) {
+        self.linkOpener = linkOpener
+    }
 
     /// Resolve user input (a relative path, possibly with query/fragment) to a
     /// URL on the fixed host. Absolute URLs are accepted only when they already

@@ -18,7 +18,7 @@
 
 - 壳内只允许导航到固定宿主（HTTPS）。
 - 外域导航被拦有两层：WebKit 的 App-Bound 限制 + 壳的 `WKNavigationDelegate` 白名单。
-- 「不跳 Safari」不是 iOS 自动行为：WKWebView 默认不会自己打开 Safari，壳也没有调用 `UIApplication.open`。外链需要网页通过桥的 `open_external_link`（工单 05）主动请求。
+- 「不跳 Safari」不是 iOS 自动行为：WKWebView 默认不会自己打开 Safari，普通导航也不会调用 `UIApplication.open`；只有网页通过桥的 `open_external_link`（已实现，见 1.5）主动请求时，壳才用 Safari 打开。
 - 同域链接在壳内正常跳转。
 - 「返回」在同一 WKWebView 的 back-forward list 内移动（无返回项时禁用）；「刷新」重新加载当前页，预期仍由 Service Worker 拦截请求（工单 03 真机验证后确认）。
 - 记录：`docs/adr/0001-...`、`docs/adr/0002-bridge-capabilities-and-protocol.md`、`.scratch/shell/spec.md`、`ios/App/ShellWebView.swift`、`ios/App/ShellWebController.swift`。
@@ -33,6 +33,13 @@
 - 由子应用自己的 Service Worker 提供；壳不下载、不缓存、不预取。
 - iOS 可能驱逐 SW 缓存，离线不是绝对保证；联网后可自愈。
 - 记录：`docs/adr/0003-offline-via-service-worker.md`、`.scratch/shell/spec.md`。
+
+### 1.5 桥
+
+- 网页通过 `window.webkit.messageHandlers.native.postMessage({ action, payload })` 调用；原生注册 `WKScriptMessageHandlerWithReply`，调用返回 Promise，可 `await`。
+- 当前能力：`open_external_link` —— 仅接受绝对 http(s) URL，用系统处理器（Safari）打开；未知 `action` 以错误 reject。
+- 桥只对固定宿主（app-bound 域）可用；普通浏览器中 `window.webkit` 不存在，网页需特性检测并降级。
+- 记录：`docs/adr/0002-bridge-capabilities-and-protocol.md`、`ios/ShellCore/Sources/ShellCore/Bridge.swift`、`ios/App/ShellWebView.swift`、`ios/App/SafariExternalLinkOpener.swift`、`web/bridge/`。
 
 ## 2. 地址栏输入规则（`ShellCore.resolvePath`）
 
@@ -94,7 +101,7 @@
 - 产品规则：`.scratch/shell/spec.md`
 - 平台事实：`docs/research/pwa-plus-technical-facts.md`
 - 子应用交接：`docs/sub-app-development.md`
-- 实现：`ios/project.yml`、`ios/App/ShellView.swift`、`ios/App/ShellWebView.swift`、`ios/App/ShellWebController.swift`、`ios/App/RecentVisitsModel.swift`、`ios/ShellCore/Sources/ShellCore/ShellCore.swift`、`ios/ShellCore/Sources/ShellCore/RecentVisits.swift`
-- 可执行规格：`ios/ShellCore/Tests/ShellCoreTests/ResolvePathTests.swift`
-- 离线自检页：`web/sw/`
+- 实现：`ios/project.yml`、`ios/App/ShellView.swift`、`ios/App/ShellWebView.swift`、`ios/App/ShellWebController.swift`、`ios/App/RecentVisitsModel.swift`、`ios/App/SafariExternalLinkOpener.swift`、`ios/ShellCore/Sources/ShellCore/ShellCore.swift`、`ios/ShellCore/Sources/ShellCore/RecentVisits.swift`、`ios/ShellCore/Sources/ShellCore/Bridge.swift`
+- 可执行规格：`ios/ShellCore/Tests/ShellCoreTests/ResolvePathTests.swift`、`ios/ShellCore/Tests/ShellCoreTests/RecentVisitsTests.swift`、`ios/ShellCore/Tests/ShellCoreTests/BridgeTests.swift`
+- 离线自检页：`web/sw/`；桥示例页：`web/bridge/`
 - 验收与故障：`.scratch/shell/issues/`、`docs/setup/ios-install-paths.md`、`docs/setup/troubleshooting.md`

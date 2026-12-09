@@ -36,7 +36,7 @@ function callNative(action, payload) {
 
 - **必须做特性检测**：不在壳里时 `window.webkit` 为 `undefined`。
 - 消息体：`{ action: string, payload?: any }`。
-- 单向调用（如打开外部链接）忽略 Promise；需要结果的调用用 `await`。
+- 所有调用都可 `await`（统一走 `WithReply`）；单向调用（如打开外部链接）通常忽略返回值。
 
 ### 3.1 `open_external_link`（单向）
 
@@ -45,6 +45,8 @@ function callNative(action, payload) {
 ```js
 callNative("open_external_link", { url: "https://example.com" });
 ```
+
+单向调用通常忽略返回值；因为统一用 `WithReply`，也可以 `await` 到 `{ ok: true }`。
 
 ### 3.2 `http_request`（请求/响应，绕过跨域）
 
@@ -66,6 +68,8 @@ const res = await callNative("http_request", {
 - **桥不转发、不同步 cookie**：不要依赖 web view 的登录态。
 - 返回 `status` / `headers` / `body`（文本）；二进制（图片/文件）暂不支持。
 - 出错时 Promise reject。
+
+- 示例页：`web/bridge/` 演示特性检测、`open_external_link`，以及不在壳内时降级（新标签打开）。
 
 ## 4. 离线（可选，按需添加）
 
@@ -108,7 +112,7 @@ navigator.serviceWorker.register('./sw.js');
 - 详见 `docs/adr/0002-bridge-capabilities-and-protocol.md`。
 - 后续可加：manifest（`apps.json`）驱动的子应用清单、二进制请求、更多原生能力。
 
-> 在这些定下来之前，网页侧按 §3 的 `{action, payload}` 约定写即可，壳侧再对接。
+> 当前壳已实现 `open_external_link`；`http_request` 见工单 06。网页侧按 §3 的 `{action, payload}` 约定写即可。
 
 ## 9. 当前实现约束（来自 ADR-0001 / 现状）
 
@@ -119,7 +123,7 @@ navigator.serviceWorker.register('./sw.js');
 
 ## 10. 参考文件
 
-- 测试页样例（桥 + SW）：`prototype/app-bound-domains-sw/web/index.html`、`web/sw.js`
+- 测试页样例（桥 + SW）：`prototype/app-bound-domains-sw/web/index.html`、`web/sw.js`；当前壳的桥示例：`web/bridge/`
 - 一手来源研究：`docs/research/pwa-plus-technical-facts.md`
 - 架构决策：`docs/adr/0001-fixed-host-list-no-arbitrary-url.md`
 - 故障回退：`docs/setup/troubleshooting.md`

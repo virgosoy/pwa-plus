@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pwa-plus 桥示例</title>
+</head>
+<body>
+<h1>桥示例：open_external_link</h1>
+<p>运行环境：<b id="env">检测中…</b></p>
+<p>桥调用：<span id="status">尚未调用</span></p>
+<button id="open" type="button">在 Safari 打开 https://example.com</button>
+<p><small>不在壳内时，本页降级为普通新标签打开；缺少 <code>window.webkit</code> 不会抛错。</small></p>
+<script>
+const url = 'https://example.com';
+const native = window.webkit?.messageHandlers?.native;
+const env = document.getElementById('env');
+const status = document.getElementById('status');
+const openButton = document.getElementById('open');
+
+if (native) {
+  env.textContent = '壳内 — 桥可用';
+} else {
+  env.textContent = '普通浏览器 — 不在壳内，桥不可用（将演示降级）';
+}
+
+function callNative(action, payload) {
+  // 调用前已确认 native 存在；不在壳内时由下方点击逻辑提前降级。
+  return native.postMessage({ action, payload });
+}
+
+openButton.addEventListener('click', async function () {
+  if (!native) {
+    status.textContent = '↩️ 降级：新标签打开 ' + url;
+    window.open(url, '_blank', 'noopener');
+    return;
+  }
+
+  status.textContent = '调用中…';
+  try {
+    await callNative('open_external_link', { url: url });
+    status.textContent = '✅ 壳已请求在 Safari 打开 ' + url;
+  } catch (error) {
+    status.textContent = '❌ ' + error.message;
+  }
+});
+</script>
+</body>
+</html>
