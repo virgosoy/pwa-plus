@@ -20,7 +20,8 @@
 - 外域导航被拦有两层：WebKit 的 App-Bound 限制 + 壳的 `WKNavigationDelegate` 白名单。
 - 「不跳 Safari」不是 iOS 自动行为：WKWebView 默认不会自己打开 Safari，壳也没有调用 `UIApplication.open`。外链需要网页通过桥的 `open_external_link`（工单 05）主动请求。
 - 同域链接在壳内正常跳转。
-- 记录：`docs/adr/0001-...`、`docs/adr/0002-bridge-capabilities-and-protocol.md`、`.scratch/shell/spec.md`、`ios/App/ShellWebView.swift`。
+- 「返回」在同一 WKWebView 的 back-forward list 内移动（无返回项时禁用）；「刷新」重新加载当前页，预期仍由 Service Worker 拦截请求（工单 03 真机验证后确认）。
+- 记录：`docs/adr/0001-...`、`docs/adr/0002-bridge-capabilities-and-protocol.md`、`.scratch/shell/spec.md`、`ios/App/ShellWebView.swift`、`ios/App/ShellWebController.swift`。
 
 ### 1.3 存储
 
@@ -93,6 +94,7 @@
 - 产品规则：`.scratch/shell/spec.md`
 - 平台事实：`docs/research/pwa-plus-technical-facts.md`
 - 子应用交接：`docs/sub-app-development.md`
-- 实现：`ios/project.yml`、`ios/App/ShellWebView.swift`、`ios/ShellCore/Sources/ShellCore/ShellCore.swift`
+- 实现：`ios/project.yml`、`ios/App/ShellWebView.swift`、`ios/App/ShellWebController.swift`、`ios/ShellCore/Sources/ShellCore/ShellCore.swift`
 - 可执行规格：`ios/ShellCore/Tests/ShellCoreTests/ResolvePathTests.swift`
+- 离线自检页：`web/sw/`
 - 验收与故障：`.scratch/shell/issues/`、`docs/setup/ios-install-paths.md`、`docs/setup/troubleshooting.md`

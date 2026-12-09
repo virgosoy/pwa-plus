@@ -9,6 +9,7 @@ struct ShellView: View {
     private static let core = ShellCore()
     private static let defaultURL = try! core.resolvePath(defaultPath)
 
+    @StateObject private var webController = ShellWebController()
     @State private var pathInput: String
     @State private var url: URL
     @State private var loadToken = 0
@@ -46,9 +47,52 @@ struct ShellView: View {
 
             Divider()
 
-            ShellWebView(url: url, loadToken: loadToken, onNavigate: handleNavigation)
-                .ignoresSafeArea(edges: .bottom)
+            ShellWebView(
+                url: url,
+                loadToken: loadToken,
+                controller: webController,
+                onNavigate: handleNavigation
+            )
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            navigationBar
+        }
+    }
+
+    /// Browser-style back/reload controls under the web view.
+    private var navigationBar: some View {
+        HStack(spacing: 8) {
+            navigationButton(
+                systemImage: "chevron.backward",
+                label: "返回",
+                isEnabled: webController.canGoBack,
+                action: webController.goBack
+            )
+            navigationButton(
+                systemImage: "arrow.clockwise",
+                label: "刷新",
+                action: webController.reload
+            )
+        }
+        .padding(.horizontal, 16)
+        .background(.bar, ignoresSafeAreaEdges: .bottom)
+        .overlay(alignment: .top) { Divider() }
+    }
+
+    private func navigationButton(
+        systemImage: String,
+        label: String,
+        isEnabled: Bool = true,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.title3)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .disabled(!isEnabled)
+        .accessibilityLabel(label)
     }
 
     private func submitPath() {

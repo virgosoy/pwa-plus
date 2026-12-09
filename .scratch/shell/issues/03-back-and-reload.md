@@ -9,3 +9,7 @@
 - [ ] 有浏览历史时，返回回到上一页；无历史时按钮状态合理（禁用或忽略）
 - [ ] 刷新重新加载当前页
 - [ ] 已注册 Service Worker 的页面刷新后仍可用
+
+## Comments
+
+- 2026-12-09：返回/刷新已实现。`ShellView` 底部新增浏览器式工具条：返回调用 `WKWebView.goBack()`，由 `ShellWebController` 用 KVO 同步 `canGoBack`，无返回项时按钮禁用；刷新调用 `WKWebView.reload()`。新增 `web/sw/` 自检子应用（Service Worker 缓存自身，页面显示 SW 状态、网络状态与渲染时间），用于验证刷新后 SW 页面仍可用。待真机验证后勾选。

@@ -10,6 +10,8 @@ struct ShellWebView: UIViewRepresentable {
     /// Bumped by the address bar so re-opening the last loaded URL still
     /// triggers a navigation after the page itself navigated elsewhere.
     let loadToken: Int
+    /// Back/reload entry point owned by `ShellView`.
+    let controller: ShellWebController
     let onNavigate: (URL) -> Void
 
     func makeUIView(context: Context) -> WKWebView {
@@ -22,6 +24,7 @@ struct ShellWebView: UIViewRepresentable {
 
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = context.coordinator
+        controller.attach(webView)
         webView.load(URLRequest(url: url))
         context.coordinator.lastLoad = loadRequest
         return webView

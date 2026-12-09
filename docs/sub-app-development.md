@@ -77,6 +77,8 @@ const res = await callNative("http_request", {
 navigator.serviceWorker.register('./sw.js');
 ```
 
+- 现成样例：`web/sw/`（部署在 `/pwa-plus/sw/`），显示 SW 注册状态、网络状态与渲染时间，可用来验证壳的「刷新」在离线时仍由 SW 兜底。
+
 - GitHub Pages 的缓存头固定为 `Cache-Control: max-age=600`，**不能自定义**；离线靠 SW，不靠 HTTP 缓存。
 - 注意：iOS 16.x 的 WKWebView 可能驱逐 SW 缓存；重要数据另存（IndexedDB / 原生侧）。
 

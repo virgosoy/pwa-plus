@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pwa-plus 子应用 sw</title>
+</head>
+<body>
+<h1>Service Worker 自检页</h1>
+<p>当前 URL：<code id="url"></code></p>
+<p>Service Worker：<span id="sw">检测中…</span></p>
+<p>网络：<b id="net"></b></p>
+<p>本页渲染于：<code id="rendered"></code></p>
+<ol>
+  <li>联网打开本页，等 Service Worker 显示「已注册」。</li>
+  <li>打开飞行模式，确认网络变为「离线」。</li>
+  <li>点底部「刷新」。</li>
+</ol>
+<p>刷新后本页仍完整显示，且渲染时间已更新，说明 Service Worker 在离线时兜底成功。</p>
+<script>
+document.getElementById('url').textContent = location.href;
+document.getElementById('rendered').textContent = new Date().toLocaleString();
+
+const net = document.getElementById('net');
+function showNetwork() { net.textContent = navigator.onLine ? '在线' : '离线'; }
+showNetwork();
+addEventListener('online', showNetwork);
+addEventListener('offline', showNetwork);
+
+const sw = document.getElementById('sw');
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').then(function (registration) {
+    sw.textContent = '✅ 已注册，scope=' + registration.scope;
+  }).catch(function (error) {
+    sw.textContent = '❌ 注册失败：' + error.message;
+  });
+} else {
+  sw.textContent = '❌ 不支持';
+}
+</script>
+</body>
+</html>
