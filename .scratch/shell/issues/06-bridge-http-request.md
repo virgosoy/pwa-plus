@@ -22,3 +22,6 @@
   - `web/bridge/` 示例页新增 GET/POST 演示（自定义 header、JSON body、15s timeout），壳外降级为 `fetch`；目录页与 `docs/sub-app-development.md`、`docs/shell-restrictions.md` 已同步（含「4xx/5xx 也 resolve、调用方检查 status」「body 为 UTF-8 文本」「HTTPS 才实际可用」）。
   - 新增 14 个 `BridgeTests`（请求构造、默认值与消息体分发、URL/method/headers/body/timeout 校验、capabilityUnavailable、4xx 映射、网络失败与 `URLError.timedOut` reject）；本地 48 个用例全过。本机无 iOS SDK，App 源文件以 `swiftc -parse` 校验。
   - 待真机验证：通过桥请求一个无 CORS 头的接口并拿到数据（GET 与 POST），以及真机上的超时/失败 reject。
+- 2026-12-09：真机验证（iPhone 14 / iOS 16.1.1，07 冒烟同一次运行）：GET `https://www.baidu.com/`（无 CORS 头）status 200 拿到 HTML；默认镜像 GET/POST 均 200（GET 回显 `X-Demo`，POST 回显 JSON body）；`https://nonexistent.invalid/` 网络失败 reject。
+  - 超时步骤的异常已查实为镜像行为：`/delay/20` 被截到约 10.2s，短于页面 15s 超时，所以显示「完成」；手册已改用不可路由的 `https://192.0.2.1/` 触发超时，`URLError.timedOut` 另有单测覆盖。
+  - 第 1 项保持未勾：GET 到无 CORS 站点已验，POST 是在带 CORS 头的镜像上验的；把 URL 改成 `https://www.baidu.com/` 再点一次 POST 即可严格覆盖该条。其余 4 项已勾。
