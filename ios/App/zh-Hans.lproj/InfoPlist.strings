@@ -1,0 +1,4 @@
+/* Declares zh-Hans support so iOS selects Chinese for the app's system UI.
+   The shell's own strings are hard-coded Chinese; this file exists to give
+   the bundle a real zh-Hans.lproj localization. */
+"CFBundleDisplayName" = "PwaPlus";

@@ -23,6 +23,11 @@ targets:
       path: Info.plist
       properties:
         UILaunchScreen: {}
+        # Declare Chinese support so system UI (edit menus, alerts) follows
+        # the app language. The actual zh-Hans.lproj lives in App/.
+        CFBundleLocalizations:
+          - zh-Hans
+          - en
         # Must match ShellCore.fixedHost (ios/ShellCore/Sources/ShellCore/ShellCore.swift).
         WKAppBoundDomains:
           - virgosoy.github.io

@@ -47,6 +47,14 @@ jobs:
             CODE_SIGN_IDENTITY="" \
             build
 
+      - name: Verify zh-Hans localization
+        working-directory: ios
+        run: |
+          APP=build/Build/Products/Release-iphoneos/PwaPlus.app
+          test -d "$APP/zh-Hans.lproj"
+          test -f "$APP/zh-Hans.lproj/InfoPlist.strings"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleLocalizations" "$APP/Info.plist" | grep -q "zh-Hans"
+
       - name: Package .ipa
         working-directory: ios
         run: |
