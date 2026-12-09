@@ -138,6 +138,7 @@
 - **找不到开发者模式**：iOS 16 默认隐藏，先装 app 触发，见 0.2 一节。
 - **iLoader 找不到 Import IPA**：它是一排 5 个按钮里的**第 5 个**，前 4 个是装 SideStore / LiveContainer。
 - **装之前**建议先 iCloud 或 iTunes 备份一次。
+- **7 天到期怎么办**：**不要删除 App**（会丢最近访问/localStorage）；用同一 Apple ID 在 iLoader 里重新 Import IPA 覆盖安装即可，7 天重新计时。完整步骤与数据保留检查见 `docs/setup/device-smoke-test.md` §8。
 
 ## 来源
 

@@ -4,7 +4,7 @@
 
 **Blocked by:** 03, 04, 06
 
-**Status:** ready-for-agent
+**Status:** ready-for-human
 
 - [ ] 地址栏加载子应用、在多个子应用之间切换正常
 - [ ] 返回/刷新、最近访问（含重启后持久化、点击打开）正常
@@ -13,3 +13,11 @@
 - [ ] 子应用 Service Worker 离线时仍能打开（断网后重载）
 - [ ] App-Bound Domains 在当前签名方式下仍生效（外域被拦）
 - [ ] iLoader 安装后，7 天过期能重新签名续用
+
+## Comments
+
+- 2026-12-09：冒烟前置已就绪，等待真机执行。
+  - CI：run 48228300540（commit `1c835f1`）的 `test-shell-core`（48 用例）与 `build-unsigned-ipa` 均成功，产物 `PwaPlus-unsigned-ipa`；Pages run 48228300549 成功，`/a/`、`/b/`、`/bridge/`、`/sw/`、`/sw/sw.js` 均 200。本机 `swift test` 48 用例通过。
+  - 冒烟手册：`docs/setup/device-smoke-test.md`（7 项逐步操作、预期结果、失败回退、续签流程与数据保留检查）。
+  - 测试可达性修复：桥示例页默认 HTTP 地址改为国内可达的 `https://httpbin.ceshiren.com/anything`，`open_external_link` 示例改为 `https://www.baidu.com/`；属于网页改动，推送后由 `deploy-pages` 生效，无需重编壳。
+  - 待真机：按手册第 2–7 节执行并回填勾选；第 8 节先验证覆盖重装/数据保留流程，真实的 7 天到期事件预计 2026-12-16（以 12-09 安装计），届时按 §8.2 复核后勾选。
