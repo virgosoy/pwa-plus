@@ -64,12 +64,15 @@ const res = await callNative("http_request", {
 ```
 
 约定：
-- 支持 GET / POST；`headers` 由网页**任意自定义**——认证就是网页自己放 token/header。
-- **桥不转发、不同步 cookie**：不要依赖 web view 的登录态。
-- 返回 `status` / `headers` / `body`（文本）；二进制（图片/文件）暂不支持。
-- 出错时 Promise reject。
+- 支持 GET / POST；`method` 省略时默认 GET。
+- `headers` 由网页**任意自定义**——认证就是网页自己放 token/header。
+- `body` 为文本；`timeout` 单位为毫秒，省略时默认 30000（30 秒）。
+- **桥不转发、不同步 cookie**：不要依赖 web view 的登录态；桥也不使用本地 HTTP 缓存，每次请求都会发到服务器。
+- 返回 `status` / `headers` / `body`（文本）。响应 body 按 **UTF-8** 解码，非 UTF-8（含二进制，图片/文件）会 reject。
+- **任何 HTTP 响应（含 4xx/5xx）都会 resolve**，调用方需自己检查 `status`；只有网络失败或超时才 reject。
+- 实际可用的是 HTTPS（iOS ATS 默认拦截 `http://`；`open_external_link` 交给 Safari 的链接不受此限）。
 
-- 示例页：`web/bridge/` 演示特性检测、`open_external_link`，以及不在壳内时降级（新标签打开）。
+- 示例页：`web/bridge/` 演示特性检测、`open_external_link`、`http_request`，以及不在壳内时降级。
 
 ## 4. 离线（可选，按需添加）
 
@@ -112,7 +115,7 @@ navigator.serviceWorker.register('./sw.js');
 - 详见 `docs/adr/0002-bridge-capabilities-and-protocol.md`。
 - 后续可加：manifest（`apps.json`）驱动的子应用清单、二进制请求、更多原生能力。
 
-> 当前壳已实现 `open_external_link`；`http_request` 见工单 06。网页侧按 §3 的 `{action, payload}` 约定写即可。
+> 当前壳已实现 `open_external_link` 与 `http_request`；网页侧按 §3 的 `{action, payload}` 约定写即可。`http_request` 的 `timeout` 单位为毫秒，省略时默认 30 秒。
 
 ## 9. 当前实现约束（来自 ADR-0001 / 现状）
 

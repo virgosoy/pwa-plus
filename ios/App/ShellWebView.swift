@@ -68,7 +68,10 @@ struct ShellWebView: UIViewRepresentable {
     final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandlerWithReply {
         var lastLoad: LoadRequest?
         var onNavigate: (URL) -> Void
-        private let core = ShellCore(linkOpener: SafariExternalLinkOpener())
+        private let core = ShellCore(
+            linkOpener: SafariExternalLinkOpener(),
+            httpClient: URLSessionHTTPClient()
+        )
 
         init(onNavigate: @escaping (URL) -> Void) {
             self.onNavigate = onNavigate
@@ -131,6 +134,12 @@ private extension BridgeResult {
         switch self {
         case .ok:
             return ["ok": true]
+        case .response(let response):
+            return [
+                "status": response.status,
+                "headers": response.headers,
+                "body": response.body,
+            ]
         }
     }
 }

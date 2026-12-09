@@ -40,12 +40,16 @@ public struct ShellCore {
     /// path-resolution-only core.
     let linkOpener: ExternalLinkOpening?
 
-    public init() {
-        linkOpener = nil
-    }
+    /// Native adapter for the `http_request` capability, or `nil` when the
+    /// core runs without networking (path resolution, tests of other actions).
+    let httpClient: HTTPClient?
 
-    public init(linkOpener: ExternalLinkOpening) {
+    public init(
+        linkOpener: ExternalLinkOpening? = nil,
+        httpClient: HTTPClient? = nil
+    ) {
         self.linkOpener = linkOpener
+        self.httpClient = httpClient
     }
 
     /// Resolve user input (a relative path, possibly with query/fragment) to a
