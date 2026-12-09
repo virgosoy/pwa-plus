@@ -12,7 +12,7 @@
 - **CI**：commit `1c835f1`，run [48228300540](https://github.com/virgosoy/pwa-plus/actions/runs/48228300540)（`build-ios`）：`test-shell-core` 的 48 个用例通过，`build-unsigned-ipa` 成功；产物 `PwaPlus-unsigned-ipa`（未签名 IPA）。之后 master 上的最新成功 run 也可用，壳代码相同。
 - **Pages**：run [48228300549](https://github.com/virgosoy/pwa-plus/actions/runs/48228300549)（`deploy-pages`）成功；`/pwa-plus/`、`/a/`、`/b/`、`/bridge/`、`/sw/`、`/sw/sw.js` 均返回 200。
 - **本机 ShellCore**：48 个用例通过。
-- **桥示例页**：代码已把默认 HTTP 地址改为国内可达的 `https://httpbin.ceshiren.com/anything`、「在 Safari 打开」改为 `https://www.baidu.com/`。**需推送触发 `deploy-pages` 后才在线上生效**；部署前可在页面上手动填入下文的地址继续测试。
+- **桥示例页**：代码已把默认 HTTP 地址改为国内可达的第三方 httpbin 镜像 `https://httpbin.ceshiren.com/anything`（已标注：仅用于无敏感数据演示）；`open_external_link` 保持中立的 `https://example.com`（不要求可达）。**需推送触发 `deploy-pages` 后才在线上生效**；部署前可在页面上手动填入下文的地址继续测试。
 
 ## 1. 准备
 
@@ -62,27 +62,27 @@
 
 1. 地址栏打开 `/pwa-plus/bridge/`。
    - **预期**：页面顶部显示「壳内 — 桥可用」。
-2. 点「在 Safari 打开 https://www.baidu.com/」。
-   - **预期**：Safari 启动并打开百度；壳内页面保持不变；页面状态显示 ✅。
-   - 若页面仍是旧部署的「打开 https://example.com」按钮，也可以直接点：本条只验证 Safari 被拉起；`example.com` 在国内可能打不开，属正常。
+2. 点「在 Safari 打开 https://example.com」。
+   - **预期**：Safari 启动；壳内页面保持不变；页面状态显示 ✅。
+   - `example.com` 在国内可能打不开，Safari 显示空白/报错属正常——本条只验证 **Safari 被拉起**，不验证目标页可达。
 3. 从 Safari 回到壳。
    - **预期**：壳仍停留在桥示例页，无崩溃。
 
 ## 5. 桥：http_request（跨域、GET/POST、超时）
 
-1. 桥示例页 `http_request` 区。URL 默认应为 `https://httpbin.ceshiren.com/anything`；若页面仍显示 `https://httpbin.org/anything`（旧部署尚未更新），手动改成前者。
+1. 桥示例页 `http_request` 区。URL 默认应为 `https://httpbin.ceshiren.com/anything`（第三方 httpbin 镜像，**只用于无敏感数据演示，不要在这里传 token**）。若页面仍是旧部署的 `https://httpbin.org/anything`，手动改成前者。
 2. 点「GET（自定义 header）」。
    - **预期**：status 200；输出 JSON 里回显的请求头包含 `"X-Demo": "pwa-plus"`。
 3. 点「POST JSON」。
    - **预期**：status 200；输出里 `data` 为 `{"from":"pwa-plus",...}`，`Content-Type` 为 `application/json`。
-4. **无 CORS 站点**：把 URL 改成 `https://www.baidu.com/`，点「GET」。
+4. **无 CORS 站点**：把 URL 改成 `https://www.baidu.com/`（或你自己的无 CORS 域名），点「GET」。
    - **预期**：status 200，输出为百度首页 HTML 文本。
    - 这是「绕过跨域」的关键证据：同一个地址在普通浏览器里会被 CORS 拦，壳内经原生 URLSession 能取到数据。可选：在电脑浏览器打开 `https://virgosoy.github.io/pwa-plus/bridge/`，用同一地址点 GET，会看到 `fetch` 因 CORS 失败。
 5. **超时**：把 URL 改成 `https://httpbin.ceshiren.com/delay/20`（页面超时固定 15 秒），点「GET」。
    - **预期**：约 15 秒后显示 ❌ 超时/请求失败；页面不卡死、不崩溃。
 6. **网络失败**：把 URL 改成 `https://nonexistent.invalid/`，点「GET」。
    - **预期**：很快显示 ❌（DNS/网络失败），页面不崩溃。
-7. 说明：4xx/5xx 也会正常 resolve（显示 status），只有网络失败或超时才 reject；上述外部地址已于 2026-12-09 从开发机核验可达，若镜像不可达可换任意可达的 HTTPS 地址重试。
+7. 说明：4xx/5xx 也会正常 resolve（显示 status），只有网络失败或超时才 reject；上述外部地址已于 2026-12-09 从开发机核验可达，若镜像不可达可换任意可达的 HTTPS 地址重试。默认镜像是第三方服务，测试数据不敏感；真实子应用请换成你自己的接口。
 
 ## 6. Service Worker 离线
 

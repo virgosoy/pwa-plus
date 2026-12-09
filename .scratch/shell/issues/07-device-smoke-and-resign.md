@@ -19,5 +19,6 @@
 - 2026-12-09：冒烟前置已就绪，等待真机执行。
   - CI：run 48228300540（commit `1c835f1`）的 `test-shell-core`（48 用例）与 `build-unsigned-ipa` 均成功，产物 `PwaPlus-unsigned-ipa`；Pages run 48228300549 成功，`/a/`、`/b/`、`/bridge/`、`/sw/`、`/sw/sw.js` 均 200。本机 `swift test` 48 用例通过。
   - 冒烟手册：`docs/setup/device-smoke-test.md`（7 项逐步操作、预期结果、失败回退、续签流程与数据保留检查）。
-  - 测试可达性修复：桥示例页默认 HTTP 地址改为国内可达的 `https://httpbin.ceshiren.com/anything`，`open_external_link` 示例改为 `https://www.baidu.com/`；属于网页改动，推送后由 `deploy-pages` 生效，无需重编壳。
+  - 测试可达性修复：桥示例页默认 HTTP 地址改为国内可达的第三方 httpbin 镜像 `https://httpbin.ceshiren.com/anything`（已标注仅用于无敏感数据演示）；`open_external_link` 保持中立的 `https://example.com`（不要求可达）。属于网页改动，推送后由 `deploy-pages` 生效，无需重编壳。
+  - 安全说明：示例请求不转发 cookie、不带登录态，响应只作文本显示；镜像运营方能看到设备 IP/UA 与示例数据，因此不要用示例页传 token。原 `httpbin.org` 同为第三方服务，本次仅是换成可达镜像。
   - 待真机：按手册第 2–7 节执行并回填勾选；第 8 节先验证覆盖重装/数据保留流程，真实的 7 天到期事件预计 2026-12-16（以 12-09 安装计），届时按 §8.2 复核后勾选。

@@ -17,7 +17,7 @@
 
 <section>
 <h2>open_external_link</h2>
-<button id="open" type="button">在 Safari 打开 https://www.baidu.com/</button>
+<button id="open" type="button">在 Safari 打开 https://example.com</button>
 <p id="open-status">尚未调用</p>
 </section>
 
@@ -32,7 +32,7 @@
 </p>
 <p id="http-status">尚未调用</p>
 <pre id="http-output" hidden></pre>
-<p><small>壳内由原生 URLSession 发请求（不受 CORS 限制）；壳外降级为 <code>fetch</code>。响应按文本显示。默认是一个国内可达的 httpbin 镜像，可换成任意 HTTPS 地址；换成无 CORS 头的站点（如 <code>https://www.baidu.com/</code>）可验证「浏览器会被 CORS 拦、壳内仍能取到数据」。</small></p>
+<p><small>壳内由原生 URLSession 发请求（不受 CORS 限制）；壳外降级为 <code>fetch</code>。响应按文本显示。默认地址是<b>第三方测试服务</b>（httpbin 镜像），仅用于无敏感数据的演示——不要在这里传 token 或个人信息。换成无 CORS 头的站点（如 <code>https://www.baidu.com/</code> 或你自己的域名）可验证「浏览器会被 CORS 拦、壳内仍能取到数据」。</small></p>
 </section>
 
 <script>
@@ -52,7 +52,7 @@ function callNative(action, payload) {
 }
 
 document.getElementById('open').addEventListener('click', async function () {
-  const url = 'https://www.baidu.com/';
+  const url = 'https://example.com';
   if (!native) {
     openStatus.textContent = '↩️ 降级：新标签打开 ' + url;
     window.open(url, '_blank', 'noopener');
