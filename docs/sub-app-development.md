@@ -112,6 +112,7 @@ navigator.serviceWorker.register('./sw.js');
 
 - 固定域名清单，**暂不支持任意 URL**。
 - App-Bound Domains 上限 10 个注册域、不能通配、编译时写死；当前只用了 `virgosoy.github.io` 一个。
+- 完整限制清单（含输入规则、放开方式与记录位置）见 `docs/shell-restrictions.md`。
 - 原型壳目前**硬编码各子应用 URL**；未来的正式壳若做「子应用菜单/可配置」，由壳侧负责，不在本文档范围。
 
 ## 10. 参考文件
