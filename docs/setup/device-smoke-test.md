@@ -142,6 +142,45 @@ App 于 2026-12-09 安装，免费账号 7 天到期约在 **2026-12-16**。
 | 6 | App-Bound Domains 外域被拦 | ⬜ | |
 | 7 | 重新签名/覆盖安装（流程） | ⬜ | 过期事件需 2026-12-16 复核 |
 
+## 10. MCP 桥测试（2026-12-10）
+
+> 页面：`/pwa-plus/mcp/`（实现见 `web/mcp/`，决策见 ADR-0004）。
+> 结论：**腾讯文档端点已通过**。桥能承载 legacy MCP，并能完成工具调用、拿回 JSON 结果。
+
+### 10.1 已通过
+
+- 端点：`https://docs.qq.com/openapi/mcp`（腾讯文档）。
+- 代际：**legacy（2025-11-25）**。自动探测先发 `server/discover`，被拒后回退 `initialize`，判定正确。
+- 鉴权：运行时填 `Authorization` header（值不写入仓库；日志打码）。
+- 链路：`initialize` → `notifications/initialized` → `tools/list` → `tools/call`。
+- 结果：工具调用成功，返回 JSON。
+- 环境：iPhone 14 / iOS 16.1.1；壳内显示「桥可用」。
+
+### 10.2 未覆盖
+
+- **modern（2026-07-28）**：公开示例 `https://example-server.modelcontextprotocol.io/mcp` 需要 OAuth；本页 v1 不做 OAuth，未验证 modern。
+- **SSE 响应**：本次服务端返回 JSON，未触发 `text/event-stream` 路径。
+- **`x-mcp-header`**：本次工具未声明该参数。
+- **内网 aoto 端点**：`http://` 仍被 ATS 拦截；需要 HTTPS 或 ATS 例外 + 重签。
+- 腾讯会议：需要 `X-Tencent-Meeting-Token` + `X-Skill-Version` 两个 header；未记录通过结果。
+
+### 10.3 复测步骤
+
+1. 壳内打开 `/pwa-plus/mcp/`。
+2. 端点填 `https://docs.qq.com/openapi/mcp`。
+3. 「鉴权 header」填一行：`Authorization: <值>`（值从 `~/.mcp-inspector/mcp.json` 取，不要提交）。
+4. 代际选「自动探测」，点「连接并列出工具」。
+5. 预期：代际显示 legacy；工具列表出现；选一个工具调用，结果面板显示 JSON。
+6. 日志里 `Authorization` 显示为 `•••`。
+
+未填 header 时，服务器返回：
+
+```json
+{"error":"invalid_token","error_description":"Missing Authorization header"}
+```
+
+这是鉴权错误，不是桥错误；请求已经到达服务器。
+
 ---
 
 ## 故障回退
