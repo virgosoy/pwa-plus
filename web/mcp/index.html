@@ -1,0 +1,785 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>pwa-plus · MCP 桥测试</title>
+<style>
+  :root {
+    --bg: #f5f6f8;
+    --card: #ffffff;
+    --text: #1d1d1f;
+    --muted: #6e6e73;
+    --line: #e3e4e8;
+    --accent: #0a66d8;
+    --accent-soft: #e8f0fc;
+    --ok: #1a7f37;
+    --warn: #9a6700;
+    --error: #c0392b;
+    --code: #f2f3f5;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #111214;
+      --card: #1b1c1f;
+      --text: #f2f2f5;
+      --muted: #9a9aa2;
+      --line: #2d2e33;
+      --accent: #6aa9ff;
+      --accent-soft: #1c2a3d;
+      --ok: #57c477;
+      --warn: #e0b341;
+      --error: #ff7b72;
+      --code: #24252a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", system-ui, sans-serif;
+  }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 16px 16px 48px; }
+  header { padding: 8px 0 4px; }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  h2 { font-size: 17px; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
+  h3 { font-size: 14px; margin: 0 0 6px; color: var(--muted); font-weight: 600; }
+  p { margin: 8px 0; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+  .badge.ok { color: var(--ok); background: rgba(26, 127, 55, .12); }
+  .badge.warn { color: var(--warn); background: rgba(154, 103, 0, .14); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin: 12px 0; }
+  label { display: block; font-size: 13px; font-weight: 600; margin: 12px 0 6px; }
+  input, select, textarea {
+    width: 100%;
+    padding: 9px 10px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: var(--card);
+    color: var(--text);
+    font: inherit;
+    font-size: 16px;
+  }
+  textarea { min-height: 84px; resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
+  input[type="number"] { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  button {
+    appearance: none;
+    border: 1px solid var(--line);
+    background: var(--card);
+    color: var(--text);
+    border-radius: 9px;
+    padding: 8px 12px;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button:disabled { opacity: .5; cursor: default; }
+  button.preset { font-weight: 500; padding: 5px 9px; font-size: 13px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .row > * { flex: 0 0 auto; }
+  .grow { flex: 1 1 260px; }
+  pre {
+    background: var(--code);
+    border-radius: 9px;
+    padding: 10px;
+    overflow: auto;
+    max-height: 320px;
+    margin: 6px 0 0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .status { white-space: pre-wrap; margin: 10px 0 0; font-size: 14px; }
+  .status.error { color: var(--error); }
+  .status.ok { color: var(--ok); }
+  details { border-top: 1px solid var(--line); padding: 8px 0; }
+  details:first-of-type { border-top: none; }
+  summary { cursor: pointer; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
+  .log-entry { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; margin: 8px 0; }
+  .log-entry summary { font-weight: 600; }
+  .log-section { margin-top: 10px; }
+  .log-section h4 { margin: 0 0 4px; font-size: 12px; color: var(--muted); font-weight: 600; }
+  .warning { color: var(--warn); font-size: 13px; white-space: pre-wrap; }
+  ul { margin: 6px 0; padding-left: 20px; }
+  .split { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+  .split label { margin-top: 0; }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>MCP 桥测试</h1>
+    <p class="muted">用网页「子应用」通过「桥」调用 MCP。壳内走 <code>http_request</code>；壳外用 <code>fetch</code> 降级。</p>
+    <p>运行环境：<b id="env" class="badge warn">检测中…</b></p>
+  </header>
+
+  <section class="card">
+    <h2>连接</h2>
+    <label for="endpoint">MCP 端点</label>
+    <input id="endpoint" type="url" spellcheck="false" autocapitalize="off" autocorrect="off"
+           value="https://example-server.modelcontextprotocol.io/mcp">
+    <p id="endpoint-warning" class="warning" hidden></p>
+    <div class="row" style="margin-top:8px">
+      <span class="muted">预设：</span>
+      <button type="button" class="preset" data-url="https://example-server.modelcontextprotocol.io/mcp">公开示例</button>
+      <button type="button" class="preset" data-url="https://docs.qq.com/openapi/mcp">腾讯文档</button>
+      <button type="button" class="preset" data-url="https://mcp.meeting.tencent.com/mcp/wemeet-open/v1">腾讯会议</button>
+    </div>
+
+    <label for="era">代际</label>
+    <select id="era">
+      <option value="auto" selected>自动探测</option>
+      <option value="modern">modern（2026-07-28）</option>
+      <option value="legacy">legacy（2025-11-25）</option>
+    </select>
+    <p class="muted">legacy 依赖 <code>Mcp-Session-Id</code> 响应头；普通浏览器可能读不到，建议在壳内测。</p>
+
+    <label for="auth">鉴权 header（每行一个 <code>Name: value</code>）</label>
+    <textarea id="auth" spellcheck="false" autocapitalize="off" autocorrect="off"
+              placeholder="Authorization: Bearer …&#10;X-Api-Key: …"></textarea>
+    <p class="muted">只保存在内存中；刷新页面即丢失。不要把这些值提交到仓库。</p>
+
+    <details>
+      <summary>超时（毫秒）</summary>
+      <div class="split" style="margin-top:10px">
+        <div><label for="timeout-discover">server/discover</label><input id="timeout-discover" type="number" min="1" step="1000" value="10000"></div>
+        <div><label for="timeout-initialize">initialize</label><input id="timeout-initialize" type="number" min="1" step="1000" value="15000"></div>
+        <div><label for="timeout-list">tools/list</label><input id="timeout-list" type="number" min="1" step="1000" value="20000"></div>
+        <div><label for="timeout-call">tools/call</label><input id="timeout-call" type="number" min="1" step="1000" value="60000"></div>
+      </div>
+    </details>
+
+    <p style="margin-top:14px"><button id="connect" class="primary" type="button">连接并列出工具</button></p>
+    <p id="connect-status" class="status"></p>
+  </section>
+
+  <section class="card" id="server-card" hidden>
+    <h2>服务器</h2>
+    <pre id="server-info"></pre>
+  </section>
+
+  <section class="card" id="tools-card" hidden>
+    <h2>工具</h2>
+    <div id="rejected-tools"></div>
+    <label for="tool">选择工具</label>
+    <select id="tool"></select>
+    <div class="row" style="margin-top:10px">
+      <button id="fill-sample" type="button" class="preset">填充必填参数示例</button>
+    </div>
+    <details style="margin-top:8px">
+      <summary>inputSchema</summary>
+      <pre id="tool-schema"></pre>
+    </details>
+    <label for="tool-args">参数（JSON）</label>
+    <textarea id="tool-args" spellcheck="false" autocapitalize="off" autocorrect="off">{}</textarea>
+    <p style="margin-top:12px"><button id="call" class="primary" type="button" disabled>调用工具</button></p>
+    <p id="call-status" class="status"></p>
+    <pre id="call-result" hidden></pre>
+  </section>
+
+  <section class="card" id="raw-card" hidden>
+    <details>
+      <summary><b>原始 JSON-RPC（高级）</b></summary>
+      <label for="raw-method">方法</label>
+      <input id="raw-method" type="text" spellcheck="false" autocapitalize="off" autocorrect="off" value="tools/list">
+      <label for="raw-params">params（JSON）</label>
+      <textarea id="raw-params" spellcheck="false" autocapitalize="off" autocorrect="off">{}</textarea>
+      <p style="margin-top:12px"><button id="raw-send" type="button">发送</button></p>
+      <p id="raw-status" class="status"></p>
+      <pre id="raw-result" hidden></pre>
+    </details>
+  </section>
+
+  <section class="card">
+    <h2>日志 <span class="muted" id="log-count">0</span>
+      <button id="clear-log" type="button" class="preset" style="margin-left:auto">清空</button>
+    </h2>
+    <p class="muted">请求和响应都在这里。点开一条看详情；鉴权 header 会打码。</p>
+    <div id="log"></div>
+  </section>
+</div>
+
+<script type="module">
+import { McpSession } from "./mcp-client.mjs";
+
+const $ = (id) => document.getElementById(id);
+const native = window.webkit?.messageHandlers?.native;
+
+const envEl = $("env");
+if (native) {
+  envEl.textContent = "壳内 — 桥可用";
+  envEl.className = "badge ok";
+} else {
+  envEl.textContent = "普通浏览器 — 桥不可用（用 fetch 降级）";
+  envEl.className = "badge warn";
+}
+
+const endpointInput = $("endpoint");
+const eraSelect = $("era");
+const authInput = $("auth");
+const connectButton = $("connect");
+const connectStatus = $("connect-status");
+const serverCard = $("server-card");
+const serverInfoEl = $("server-info");
+const toolsCard = $("tools-card");
+const toolSelect = $("tool");
+const rejectedToolsEl = $("rejected-tools");
+const toolSchemaEl = $("tool-schema");
+const toolArgsInput = $("tool-args");
+const callButton = $("call");
+const callStatus = $("call-status");
+const callResultEl = $("call-result");
+const rawCard = $("raw-card");
+const rawMethodInput = $("raw-method");
+const rawParamsInput = $("raw-params");
+const rawSendButton = $("raw-send");
+const rawStatus = $("raw-status");
+const rawResultEl = $("raw-result");
+const logEl = $("log");
+const logCountEl = $("log-count");
+
+const SENSITIVE_HEADER = /authorization|api[-_]?key|token|secret|cookie|session/i;
+let session = null;
+let connected = false;
+
+/* ------------------------------------------------------------------ */
+/* Transport                                                          */
+/* ------------------------------------------------------------------ */
+
+function createTransport() {
+  if (native) {
+    return async ({ method, url, headers, body, timeout }) =>
+      native.postMessage({
+        action: "http_request",
+        payload: { method, url, headers, body, timeout },
+      });
+  }
+
+  return async ({ method, url, headers, body, timeout }) => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeout);
+    try {
+      const response = await fetch(url, {
+        method,
+        headers,
+        body,
+        signal: controller.signal,
+      });
+      const responseHeaders = {};
+      response.headers.forEach((value, key) => {
+        responseHeaders[key] = value;
+      });
+      return {
+        status: response.status,
+        headers: responseHeaders,
+        body: await response.text(),
+      };
+    } catch (error) {
+      if (error?.name === "AbortError") {
+        throw new Error("HTTP request failed: The request timed out.");
+      }
+      throw new Error(
+        `HTTP request failed: ${error?.message ?? error}（桌面浏览器可能被 CORS/Origin 拦截）`,
+      );
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Inputs                                                             */
+/* ------------------------------------------------------------------ */
+
+function parseHeaderLines(text) {
+  const headers = {};
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith("#")) continue;
+    const colon = line.indexOf(":");
+    if (colon === -1) {
+      throw new Error(`header 行缺少冒号：${line}`);
+    }
+    const name = line.slice(0, colon).trim();
+    const value = line.slice(colon + 1).trim();
+    if (!name) throw new Error(`header 名为空：${line}`);
+    headers[name] = value;
+  }
+  return headers;
+}
+
+function readTimeouts() {
+  const read = (id, label) => {
+    const value = Number($(id).value);
+    if (!Number.isFinite(value) || value <= 0) {
+      throw new Error(`${label} 超时必须是正数（毫秒）`);
+    }
+    return value;
+  };
+  return {
+    discover: read("timeout-discover", "server/discover"),
+    initialize: read("timeout-initialize", "initialize"),
+    list: read("timeout-list", "tools/list"),
+    call: read("timeout-call", "tools/call"),
+  };
+}
+
+function updateEndpointWarning() {
+  const warning = $("endpoint-warning");
+  const isHttp = endpointInput.value.trim().toLowerCase().startsWith("http://");
+  warning.hidden = !isHttp;
+  if (isHttp) {
+    warning.textContent = native
+      ? "壳内 ATS 默认拦截明文 HTTP。这个端点会失败，除非壳的 Info.plist 加了 ATS 例外并重签。"
+      : "明文 HTTP 在普通浏览器里通常也会被拦截。建议换 HTTPS。";
+  }
+}
+
+endpointInput.addEventListener("input", updateEndpointWarning);
+updateEndpointWarning();
+
+document.querySelectorAll("button.preset[data-url]").forEach((button) => {
+  button.addEventListener("click", () => {
+    endpointInput.value = button.dataset.url;
+    updateEndpointWarning();
+    connectStatus.textContent = "";
+    connectStatus.className = "status";
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* Log                                                                */
+/* ------------------------------------------------------------------ */
+
+function pre(text) {
+  const el = document.createElement("pre");
+  el.textContent = typeof text === "string" ? text : JSON.stringify(text, null, 2);
+  return el;
+}
+
+function section(title, content) {
+  const wrap = document.createElement("div");
+  wrap.className = "log-section";
+  const heading = document.createElement("h4");
+  heading.textContent = title;
+  wrap.append(heading, content);
+  return wrap;
+}
+
+function prettyJson(text) {
+  try {
+    return JSON.stringify(JSON.parse(text), null, 2);
+  } catch {
+    return text;
+  }
+}
+
+function maskHeaders(headers) {
+  const out = {};
+  for (const [key, value] of Object.entries(headers ?? {})) {
+    out[key] = SENSITIVE_HEADER.test(key) ? "•••" : value;
+  }
+  return out;
+}
+
+function summarise(event) {
+  const time = new Date().toLocaleTimeString();
+  if (event.type === "request") {
+    return `${time}  → ${event.method}${event.id != null ? ` #${event.id}` : ""}`;
+  }
+  if (event.type === "response") {
+    return `${time}  ← ${event.method} HTTP ${event.status} · ${event.elapsed}ms`;
+  }
+  if (event.type === "transport-error") {
+    return `${time}  ✕ ${event.method} — ${event.error?.message ?? event.error}`;
+  }
+  if (event.type === "era") {
+    return `${time}  ⚖ 代际：${event.era}${event.version ? ` ${event.version}` : ""}`;
+  }
+  if (event.type === "note") return `${time}  ℹ ${event.message}`;
+  return `${time}  ${event.type}`;
+}
+
+function appendLog(event) {
+  const entry = document.createElement("details");
+  entry.className = "log-entry";
+
+  const summary = document.createElement("summary");
+  summary.textContent = summarise(event);
+  entry.append(summary);
+
+  let content = null;
+  if (event.type === "request") {
+    content = document.createElement("div");
+    content.append(
+      section("请求头", pre(maskHeaders(event.headers))),
+      section("请求体", pre(prettyJson(event.body))),
+    );
+  } else if (event.type === "response") {
+    content = document.createElement("div");
+    content.append(section("响应头", pre(maskHeaders(event.headers))));
+    if (event.parsed?.events?.length) {
+      const events = event.parsed.events
+        .map(
+          (item, index) =>
+            `#${index + 1} event=${item.event ?? "message"} id=${item.id ?? "—"}\n${item.data}`,
+        )
+        .join("\n\n");
+      content.append(section("SSE 事件", pre(events)));
+    }
+    if (event.parsed?.messages?.length) {
+      content.append(section("解析消息", pre(event.parsed.messages)));
+    }
+    content.append(section("原始 body", pre(event.body || "（空）")));
+  } else if (event.type === "transport-error") {
+    content = section(
+      "错误",
+      pre(`${event.error?.kind ?? "error"}：${event.error?.message ?? event.error}`),
+    );
+  } else if (event.type === "era") {
+    content = section("判定", pre(event));
+  } else if (event.type === "note") {
+    content = section("说明", pre(event.message));
+  }
+
+  if (content) entry.append(content);
+  logEl.prepend(entry);
+  while (logEl.children.length > 200) logEl.lastElementChild.remove();
+  logCountEl.textContent = String(logEl.children.length);
+}
+
+$("clear-log").addEventListener("click", () => {
+  logEl.innerHTML = "";
+  logCountEl.textContent = "0";
+});
+
+/* ------------------------------------------------------------------ */
+/* Results                                                            */
+/* ------------------------------------------------------------------ */
+
+function describeError(error) {
+  const kind = error?.kind ?? "error";
+  const labels = {
+    bridge: "桥不可用",
+    timeout: "超时",
+    http: "HTTP 错误",
+    rpc: "JSON-RPC 错误",
+    "no-response": "没有响应",
+    network: "网络错误",
+    era: "代际判定失败",
+    header: "x-mcp-header 参数错误",
+    error: "错误",
+  };
+  const lines = [`${labels[kind] ?? "错误"}：${error?.message ?? String(error)}`];
+  if (error?.status != null) lines.push(`HTTP 状态：${error.status}`);
+  if (error?.code !== undefined) lines.push(`JSON-RPC code：${error.code}`);
+  if (error?.data !== undefined) {
+    lines.push(`data：${JSON.stringify(error.data, null, 2)}`);
+  }
+  if (error?.body) lines.push(`原始 body：\n${error.body}`);
+  if (kind === "timeout") {
+    lines.push("提示：如果这是 tools/call，服务器可能没有在最终响应后关闭 SSE 流。");
+  }
+  if (kind === "network" && !native) {
+    lines.push("提示：普通浏览器可能被 CORS/Origin 拦截；请到壳内重试。");
+  }
+  if (kind === "bridge") {
+    lines.push("提示：当前不在壳内，或桥的 http_request 不可用。");
+  }
+  return lines.join("\n");
+}
+
+function renderServer(state) {
+  serverCard.hidden = false;
+  serverInfoEl.textContent = JSON.stringify(
+    {
+      era: state.era,
+      protocolVersion: state.version,
+      session:
+        state.era === "legacy"
+          ? state.sessionId
+            ? "已建立"
+            : "无"
+          : "无（modern 无会话）",
+      serverInfo: state.serverInfo,
+      supportedVersions: state.supportedVersions,
+      capabilities: state.capabilities,
+      instructions: state.instructions,
+    },
+    null,
+    2,
+  );
+}
+
+function sampleValue(prop) {
+  if (!prop || typeof prop !== "object") return null;
+  if (Array.isArray(prop.enum) && prop.enum.length > 0) return prop.enum[0];
+  if (prop.default !== undefined) return prop.default;
+  switch (prop.type) {
+    case "string":
+      return "";
+    case "integer":
+    case "number":
+      return 0;
+    case "boolean":
+      return false;
+    case "array":
+      return [];
+    case "object":
+      return {};
+    default:
+      return null;
+  }
+}
+
+function sampleArgs(tool) {
+  const schema = tool?.inputSchema;
+  if (!schema || schema.type !== "object" || !schema.properties) return {};
+  const required = new Set(schema.required ?? []);
+  const args = {};
+  for (const [key, prop] of Object.entries(schema.properties)) {
+    if (required.has(key)) args[key] = sampleValue(prop);
+  }
+  return args;
+}
+
+function selectedTool() {
+  if (!session) return null;
+  return session.state.tools.find((tool) => tool.name === toolSelect.value) ?? null;
+}
+
+function updateSelectedTool() {
+  const tool = selectedTool();
+  toolSchemaEl.textContent = tool
+    ? JSON.stringify(tool.inputSchema ?? {}, null, 2)
+    : "（未选择工具）";
+  if (tool) {
+    toolArgsInput.value = JSON.stringify(sampleArgs(tool), null, 2);
+    callButton.disabled = false;
+  } else {
+    callButton.disabled = true;
+  }
+  callStatus.textContent = "";
+  callStatus.className = "status";
+  callResultEl.hidden = true;
+}
+
+function renderTools(tools, rejected, truncated = false) {
+  toolsCard.hidden = false;
+  toolSelect.innerHTML = "";
+
+  if (tools.length === 0) {
+    const option = document.createElement("option");
+    option.value = "";
+    option.textContent = "（没有可用工具）";
+    toolSelect.append(option);
+  } else {
+    for (const tool of tools) {
+      const option = document.createElement("option");
+      option.value = tool.name;
+      option.textContent = tool.description
+        ? `${tool.name} — ${tool.description}`
+        : tool.name;
+      toolSelect.append(option);
+    }
+  }
+
+  rejectedToolsEl.innerHTML = "";
+  if (truncated) {
+    const note = document.createElement("p");
+    note.className = "warning";
+    note.textContent =
+      "工具超过 20 页，列表已截断。调用未列出的工具请用「原始 JSON-RPC」。";
+    rejectedToolsEl.append(note);
+  }
+  if (rejected.length > 0) {
+    const note = document.createElement("p");
+    note.className = "warning";
+    note.textContent = `已拒绝 ${rejected.length} 个不符合 x-mcp-header 约束的工具：`;
+    const list = document.createElement("ul");
+    for (const item of rejected) {
+      const li = document.createElement("li");
+      li.textContent = `${item.name}：${item.reason}`;
+      list.append(li);
+    }
+    rejectedToolsEl.append(note, list);
+  }
+
+  updateSelectedTool();
+}
+
+function renderToolResult(result) {
+  callResultEl.hidden = false;
+  const lines = [];
+
+  if (result?.resultType === "input_required") {
+    lines.push("⚠️ 服务端返回 input_required（MRTR）。本页 v1 不处理多轮交互。");
+  }
+  if (result?.isError) {
+    lines.push("⚠️ 工具返回 isError: true。");
+  }
+
+  const content = Array.isArray(result?.content) ? result.content : [];
+  for (const item of content) {
+    if (item?.type === "text") lines.push(item.text ?? "");
+    else lines.push(JSON.stringify(item, null, 2));
+  }
+
+  if (result?.structuredContent !== undefined) {
+    lines.push(
+      "structuredContent:\n" +
+        JSON.stringify(result.structuredContent, null, 2),
+    );
+  }
+
+  lines.push("原始结果:\n" + JSON.stringify(result, null, 2));
+  callResultEl.textContent = lines.join("\n\n");
+}
+
+/* ------------------------------------------------------------------ */
+/* Actions                                                            */
+/* ------------------------------------------------------------------ */
+
+toolSelect.addEventListener("change", updateSelectedTool);
+$("fill-sample").addEventListener("click", () => {
+  const tool = selectedTool();
+  if (tool) toolArgsInput.value = JSON.stringify(sampleArgs(tool), null, 2);
+});
+
+connectButton.addEventListener("click", async () => {
+  connectButton.disabled = true;
+  connectStatus.textContent = "连接中…";
+  connectStatus.className = "status";
+  connected = false;
+  callButton.disabled = true;
+  serverCard.hidden = true;
+  toolsCard.hidden = true;
+  rawCard.hidden = true;
+
+  try {
+    const endpoint = endpointInput.value.trim();
+    if (!endpoint) throw new Error("请填写 MCP 端点");
+    const authHeaders = parseHeaderLines(authInput.value);
+    const timeouts = readTimeouts();
+
+    session = new McpSession({
+      endpoint,
+      transport: createTransport(),
+      authHeaders,
+      timeouts,
+      era: eraSelect.value,
+      onEvent: appendLog,
+    });
+
+    const state = await session.connect();
+    connected = true;
+    renderServer(state);
+    rawCard.hidden = false;
+    connectStatus.textContent = `已连接：${state.era}${state.version ? ` · ${state.version}` : ""}`;
+    connectStatus.className = "status ok";
+
+    try {
+      const { tools, rejected, truncated } = await session.listTools();
+      renderTools(tools, rejected, truncated);
+    } catch (error) {
+      toolsCard.hidden = false;
+      toolSelect.innerHTML = "";
+      rejectedToolsEl.innerHTML = "";
+      toolSchemaEl.textContent = "";
+      callButton.disabled = true;
+      const failed = document.createElement("p");
+      failed.className = "status error";
+      failed.textContent = describeError(error);
+      rejectedToolsEl.append(failed);
+    }
+  } catch (error) {
+    session = null;
+    connectStatus.textContent = describeError(error);
+    connectStatus.className = "status error";
+  } finally {
+    connectButton.disabled = false;
+  }
+});
+
+callButton.addEventListener("click", async () => {
+  if (!session || !connected) return;
+  const name = toolSelect.value;
+  if (!name) return;
+
+  let args;
+  try {
+    args = JSON.parse(toolArgsInput.value || "{}");
+  } catch (error) {
+    callStatus.textContent = `参数不是合法 JSON：${error.message}`;
+    callStatus.className = "status error";
+    return;
+  }
+
+  callButton.disabled = true;
+  callStatus.textContent = "调用中…";
+  callStatus.className = "status";
+  callResultEl.hidden = true;
+
+  try {
+    const result = await session.callTool(name, args);
+    callStatus.textContent = "完成";
+    callStatus.className = "status ok";
+    renderToolResult(result);
+  } catch (error) {
+    callStatus.textContent = describeError(error);
+    callStatus.className = "status error";
+  } finally {
+    callButton.disabled = false;
+  }
+});
+
+rawSendButton.addEventListener("click", async () => {
+  if (!session || !connected) {
+    rawStatus.textContent = "请先连接。";
+    rawStatus.className = "status error";
+    return;
+  }
+  const method = rawMethodInput.value.trim();
+  if (!method) {
+    rawStatus.textContent = "请填写方法。";
+    rawStatus.className = "status error";
+    return;
+  }
+  let params;
+  try {
+    params = JSON.parse(rawParamsInput.value || "{}");
+  } catch (error) {
+    rawStatus.textContent = `params 不是合法 JSON：${error.message}`;
+    rawStatus.className = "status error";
+    return;
+  }
+
+  rawSendButton.disabled = true;
+  rawStatus.textContent = "发送中…";
+  rawStatus.className = "status";
+  rawResultEl.hidden = true;
+
+  try {
+    const result = await session.raw(method, params);
+    rawStatus.textContent = "完成";
+    rawStatus.className = "status ok";
+    rawResultEl.hidden = false;
+    rawResultEl.textContent = JSON.stringify(result, null, 2);
+  } catch (error) {
+    rawStatus.textContent = describeError(error);
+    rawStatus.className = "status error";
+  } finally {
+    rawSendButton.disabled = false;
+  }
+});
+</script>
+</body>
+</html>

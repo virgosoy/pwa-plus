@@ -1,0 +1,24 @@
+name: test-web
+
+on:
+  push:
+    paths:
+      - "web/**"
+      - ".github/workflows/test-web.yml"
+  pull_request:
+    paths:
+      - "web/**"
+      - ".github/workflows/test-web.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test web/mcp/mcp-client.test.mjs

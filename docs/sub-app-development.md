@@ -73,6 +73,7 @@ const res = await callNative("http_request", {
 - 实际可用的是 HTTPS（iOS ATS 默认拦截 `http://`；`open_external_link` 交给 Safari 的链接不受此限）。
 
 - 示例页：`web/bridge/` 演示特性检测、`open_external_link`、`http_request`，以及不在壳内时降级。
+- MCP 测试页：`web/mcp/` 演示网页侧 MCP 客户端（modern / legacy 双代际、SSE 解析、`x-mcp-header`），见 ADR-0004。
 
 ## 4. 离线（可选，按需添加）
 
