@@ -1,6 +1,8 @@
+import Combine
 import Foundation
 import ShellCore
 import SwiftUI
+import UIKit
 
 struct ShellView: View {
     /// The default sub-app opened on launch. `web/a/` is published by the
@@ -15,6 +17,8 @@ struct ShellView: View {
     @State private var url: URL
     @State private var loadToken = 0
     @State private var errorMessage: String?
+    @FocusState private var addressBarFocused: Bool
+    @State private var keyboardVisible = false
 
     init() {
         _pathInput = State(initialValue: Self.defaultPath)
@@ -23,34 +27,37 @@ struct ShellView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 8) {
-                TextField("相对路径，如 /pwa-plus/a", text: $pathInput)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .keyboardType(.URL)
-                    .submitLabel(.go)
-                    .textFieldStyle(.roundedBorder)
-                    .onSubmit(submitPath)
+            if !hidesChrome {
+                HStack(spacing: 8) {
+                    TextField("相对路径，如 /pwa-plus/a", text: $pathInput)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .keyboardType(.URL)
+                        .submitLabel(.go)
+                        .textFieldStyle(.roundedBorder)
+                        .focused($addressBarFocused)
+                        .onSubmit(submitPath)
 
-                Button("打开", action: submitPath)
-                    .buttonStyle(.borderedProminent)
+                    Button("打开", action: submitPath)
+                        .buttonStyle(.borderedProminent)
+                }
+                .padding(8)
+
+                if let errorMessage {
+                    Text(errorMessage)
+                        .font(.footnote)
+                        .foregroundColor(.red)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 12)
+                        .padding(.bottom, 8)
+                }
+
+                if !recentVisits.paths.isEmpty {
+                    recentVisitsBar
+                }
+
+                Divider()
             }
-            .padding(8)
-
-            if let errorMessage {
-                Text(errorMessage)
-                    .font(.footnote)
-                    .foregroundColor(.red)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 12)
-                    .padding(.bottom, 8)
-            }
-
-            if !recentVisits.paths.isEmpty {
-                recentVisitsBar
-            }
-
-            Divider()
 
             ShellWebView(
                 url: url,
@@ -60,7 +67,32 @@ struct ShellView: View {
             )
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            navigationBar
+            if !hidesChrome {
+                navigationBar
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { notification in
+            let endFrame = notification.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect
+            let visible = (endFrame?.height ?? 0) > 0
+            // Let SwiftUI apply an address-bar focus change first, so tapping
+            // the address bar does not flash the chrome away.
+            DispatchQueue.main.async { setKeyboardVisible(visible) }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            setKeyboardVisible(false)
+        }
+    }
+
+    /// Give the page the whole screen while the user types in a sub-app.
+    /// The address bar keeps the chrome visible so it stays usable.
+    private var hidesChrome: Bool {
+        keyboardVisible && !addressBarFocused
+    }
+
+    private func setKeyboardVisible(_ visible: Bool) {
+        guard keyboardVisible != visible else { return }
+        withAnimation(.easeInOut(duration: 0.2)) {
+            keyboardVisible = visible
         }
     }
 
@@ -147,6 +179,7 @@ struct ShellView: View {
             pathInput = path
             loadToken += 1
             errorMessage = nil
+            addressBarFocused = false
         } catch {
             errorMessage = error.localizedDescription
         }

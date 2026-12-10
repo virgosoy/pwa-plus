@@ -55,3 +55,7 @@
 - **桥**：`open_external_link`（单向）+ `http_request`（请求/响应）；剪贴板/分享走 web API。协议用 `WKScriptMessageHandlerWithReply` + Promise。HTTP 任意 URL、GET/POST、文本、timeout、认证走 header、不碰 cookie。见 ADR-0002。
 - **离线**：SW-only，子应用自负，非绝对保证（iOS 可能驱逐缓存）。见 ADR-0003。
 - **ADR-0001**：已收窄为「宿主固定，路径可运行时输入」。
+
+## G. 后续想法（记录，未排期）
+
+- **输入时仍能切子应用**（2026-12-10）：工单 10 会在网页输入、键盘弹出时隐藏上下固定栏以释放空间；代价是输入期间无法直接点地址栏。后续可评估：键盘 accessory 里的「切换」入口、边缘手势/悬浮按钮唤出最近访问，或输入期间只保留一条极简路径胶囊。等工单 10 真机验证后再决定。

@@ -33,6 +33,9 @@ struct ShellWebView: UIViewRepresentable {
         )
 
         let webView = WKWebView(frame: .zero, configuration: configuration)
+        // Let the user swipe down on the page to dismiss the keyboard; the
+        // shell chrome is hidden while the keyboard is up (ticket 10).
+        webView.scrollView.keyboardDismissMode = .interactive
         webView.navigationDelegate = context.coordinator
         controller.attach(webView)
         webView.load(URLRequest(url: url))
