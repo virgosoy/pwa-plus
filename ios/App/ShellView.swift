@@ -19,6 +19,9 @@ struct ShellView: View {
     @State private var errorMessage: String?
     @FocusState private var addressBarFocused: Bool
     @State private var keyboardVisible = false
+    /// Bumped when a navigation dismisses the address bar, so a keyboard-show
+    /// notification still in flight cannot hide the chrome.
+    @State private var keyboardShowEpoch = 0
 
     init() {
         _pathInput = State(initialValue: Self.defaultPath)
@@ -74,9 +77,15 @@ struct ShellView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { notification in
             let endFrame = notification.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect
             let visible = (endFrame?.height ?? 0) > 0
+            let epoch = keyboardShowEpoch
             // Let SwiftUI apply an address-bar focus change first, so tapping
-            // the address bar does not flash the chrome away.
-            DispatchQueue.main.async { setKeyboardVisible(visible) }
+            // the address bar does not flash the chrome away. Discard the
+            // notification if a navigation dismissed the address bar while
+            // the keyboard was still animating in.
+            DispatchQueue.main.async {
+                guard keyboardShowEpoch == epoch else { return }
+                setKeyboardVisible(visible)
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
             setKeyboardVisible(false)
@@ -179,6 +188,13 @@ struct ShellView: View {
             pathInput = path
             loadToken += 1
             errorMessage = nil
+            // Clear the keyboard state and the address-bar focus together.
+            // Otherwise hidesChrome turns true between the focus change and
+            // the keyboard-hide notification, and the chrome flashes away.
+            // The epoch also discards a keyboard-show notification that is
+            // still in flight.
+            keyboardVisible = false
+            keyboardShowEpoch += 1
             addressBarFocused = false
         } catch {
             errorMessage = error.localizedDescription
