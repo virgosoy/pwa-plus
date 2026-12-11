@@ -32,7 +32,7 @@ jobs:
         working-directory: ios
         run: xcodegen generate
 
-      - name: Build unsigned .app
+      - name: Build unsigned .app (D and A)
         working-directory: ios
         run: |
           xcodebuild \
@@ -46,23 +46,48 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             build
+          xcodebuild \
+            -project PwaPlus.xcodeproj \
+            -scheme PwaPlus-SPI \
+            -configuration ReleaseSPI \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
 
       - name: Verify zh-Hans localization
         working-directory: ios
         run: |
-          APP=build/Build/Products/Release-iphoneos/PwaPlus.app
-          test -d "$APP/zh-Hans.lproj"
-          test -f "$APP/zh-Hans.lproj/InfoPlist.strings"
-          /usr/libexec/PlistBuddy -c "Print :CFBundleLocalizations" "$APP/Info.plist" | grep -q "zh-Hans"
+          for APP in \
+            build/Build/Products/Release-iphoneos/PwaPlus.app \
+            build/Build/Products/ReleaseSPI-iphoneos/PwaPlus.app; do
+            test -d "$APP/zh-Hans.lproj"
+            test -f "$APP/zh-Hans.lproj/InfoPlist.strings"
+            /usr/libexec/PlistBuddy -c "Print :CFBundleLocalizations" "$APP/Info.plist" | grep -q "zh-Hans"
+          done
 
       - name: Package .ipa
         working-directory: ios
         run: |
-          mkdir -p Payload
+          rm -rf Payload
+          mkdir Payload
           cp -R build/Build/Products/Release-iphoneos/PwaPlus.app Payload/
           zip -qry PwaPlus-unsigned.ipa Payload
+
+          rm -rf Payload
+          mkdir Payload
+          cp -R build/Build/Products/ReleaseSPI-iphoneos/PwaPlus.app Payload/
+          zip -qry PwaPlus-SPI-unsigned.ipa Payload
 
       - uses: actions/upload-artifact@v4
         with:
           name: PwaPlus-unsigned-ipa
           path: ios/PwaPlus-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PwaPlus-SPI-unsigned-ipa
+          path: ios/PwaPlus-SPI-unsigned.ipa

@@ -10,6 +10,13 @@ options:
   bundleIdPrefix: com.virgosoy
   deploymentTarget:
     iOS: "16.1"
+# Two build variants share one target. D (`PwaPlus`) uses public APIs only;
+# A (`PwaPlus-SPI`) additionally compiles the WebKit SPI wrapper.
+configs:
+  Debug: debug
+  Release: release
+  DebugSPI: debug
+  ReleaseSPI: release
 packages:
   ShellCore:
     path: ShellCore
@@ -38,6 +45,15 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.virgosoy.pwaplus
         TARGETED_DEVICE_FAMILY: "1"
         SWIFT_VERSION: "5.0"
+        SWIFT_OBJC_BRIDGING_HEADER: App/PwaPlus-Bridging-Header.h
+        CLANG_ENABLE_OBJC_ARC: YES
+      configs:
+        DebugSPI:
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) PWA_STORAGE_SPI"
+          GCC_PREPROCESSOR_DEFINITIONS: "$(inherited) PWA_STORAGE_SPI=1"
+        ReleaseSPI:
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) PWA_STORAGE_SPI"
+          GCC_PREPROCESSOR_DEFINITIONS: "$(inherited) PWA_STORAGE_SPI=1"
     dependencies:
       - package: ShellCore
 schemes:
@@ -49,3 +65,11 @@ schemes:
       config: Debug
     archive:
       config: Release
+  PwaPlus-SPI:
+    build:
+      targets:
+        PwaPlus: all
+    run:
+      config: DebugSPI
+    archive:
+      config: ReleaseSPI

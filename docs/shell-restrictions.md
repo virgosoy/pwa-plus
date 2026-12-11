@@ -28,7 +28,7 @@
 - 所有子应用共享 `WKWebsiteDataStore.default()`；cookie/localStorage 共享，不做隔离。
 - 壳提供「存储与清理」：查看网站数据占用并整体清理，不按子应用拆分。
 - 两个编译变体：`PwaPlus`（D，只扫描沙盒目录，公开 API）与 `PwaPlus-SPI`（A，WebKit 私有 SPI 与目录扫描并排显示）。SPI 不可用时只让 WebKit 列显示「不可用」，不替换目录扫描。
-- 记录：`.scratch/shell/spec.md`、`.scratch/storage-cleanup/spec.md`、`ios/App/ShellWebView.swift`。
+- 记录：`.scratch/shell/spec.md`、`.scratch/storage-cleanup/spec.md`、`ios/App/WebsiteDataSizeReader.h`、`ios/App/WebsiteDataSizeReader.m`、`ios/App/DirectoryStorageUsageProvider.swift`、`ios/App/WebKitStorageUsageProvider.swift`、`ios/App/StorageProviders.swift`、`ios/project.yml`。
 
 ### 1.4 离线
 
@@ -107,7 +107,7 @@
 - 术语：`GLOSSARY.md`
 - 平台事实：`docs/research/pwa-plus-technical-facts.md`
 - 子应用交接：`docs/sub-app-development.md`
-- 实现：`ios/project.yml`、`ios/App/ShellView.swift`、`ios/App/ShellWebView.swift`、`ios/App/ShellWebController.swift`、`ios/App/RecentVisitsModel.swift`、`ios/App/SafariExternalLinkOpener.swift`、`ios/App/URLSessionHTTPClient.swift`、`ios/ShellCore/Sources/ShellCore/ShellCore.swift`、`ios/ShellCore/Sources/ShellCore/RecentVisits.swift`、`ios/ShellCore/Sources/ShellCore/Bridge.swift`、`ios/ShellCore/Sources/ShellCore/HTTPClient.swift`
+- 实现：`ios/project.yml`、`ios/App/ShellView.swift`、`ios/App/ShellWebView.swift`、`ios/App/ShellWebController.swift`、`ios/App/RecentVisitsModel.swift`、`ios/App/SafariExternalLinkOpener.swift`、`ios/App/URLSessionHTTPClient.swift`、`ios/App/WebsiteDataSizeReader.h`、`ios/App/WebsiteDataSizeReader.m`、`ios/App/DirectoryStorageUsageProvider.swift`、`ios/App/WebKitStorageUsageProvider.swift`、`ios/App/StorageProviders.swift`、`ios/ShellCore/Sources/ShellCore/ShellCore.swift`、`ios/ShellCore/Sources/ShellCore/RecentVisits.swift`、`ios/ShellCore/Sources/ShellCore/Bridge.swift`、`ios/ShellCore/Sources/ShellCore/HTTPClient.swift`、`ios/ShellCore/Sources/ShellCore/StorageUsage.swift`、`ios/ShellCore/Sources/ShellCore/StorageUsageScanner.swift`、`ios/ShellCore/Sources/ShellCore/StorageReport.swift`、`ios/ShellCore/Sources/ShellCore/StorageReportService.swift`
 - 可执行规格：`ios/ShellCore/Tests/ShellCoreTests/ResolvePathTests.swift`、`ios/ShellCore/Tests/ShellCoreTests/RecentVisitsTests.swift`、`ios/ShellCore/Tests/ShellCoreTests/BridgeTests.swift`
 - 离线自检页：`web/sw/`；桥示例页：`web/bridge/`
 - 验收与故障：`.scratch/shell/issues/`、`.scratch/storage-cleanup/issues/`、`docs/setup/ios-install-paths.md`、`docs/setup/troubleshooting.md`
