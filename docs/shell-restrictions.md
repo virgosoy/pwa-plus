@@ -1,7 +1,7 @@
 # pwa-plus 壳限制清单
 
 > 单一入口：壳当前强制的限制、原因、放开方式，以及对应的记录位置。
-> 最后核对：2026-12-09（工单 01/02 真机验收通过）。适用设备：iPhone 14 / iOS 16.1.1。
+> 最后核对：2026-12-11（工单 01/02 真机验收通过；存储与清理为设计定稿，待实现）。适用设备：iPhone 14 / iOS 16.1.1。
 > 本文件是索引；与 ADR / spec / 代码冲突时，以它们为准（顺序：ADR → spec → 代码+测试）。
 
 ## 1. 平台层（iOS / WebKit）
@@ -26,7 +26,9 @@
 ### 1.3 存储
 
 - 所有子应用共享 `WKWebsiteDataStore.default()`；cookie/localStorage 共享，不做隔离。
-- 记录：`.scratch/shell/spec.md`、`ios/App/ShellWebView.swift`。
+- 壳提供「存储与清理」：查看网站数据占用并整体清理，不按子应用拆分。
+- 两个编译变体：`PwaPlus`（D，只扫描沙盒目录，公开 API）与 `PwaPlus-SPI`（A，WebKit 私有 SPI 与目录扫描并排显示）。SPI 不可用时只让 WebKit 列显示「不可用」，不替换目录扫描。
+- 记录：`.scratch/shell/spec.md`、`.scratch/storage-cleanup/spec.md`、`ios/App/ShellWebView.swift`。
 
 ### 1.4 离线
 
@@ -101,10 +103,11 @@
 ## 5. 记录位置
 
 - 决策：`docs/adr/0001-fixed-host-list-no-arbitrary-url.md`、`0002-bridge-capabilities-and-protocol.md`、`0003-offline-via-service-worker.md`
-- 产品规则：`.scratch/shell/spec.md`
+- 产品规则：`.scratch/shell/spec.md`、`.scratch/storage-cleanup/spec.md`
+- 术语：`GLOSSARY.md`
 - 平台事实：`docs/research/pwa-plus-technical-facts.md`
 - 子应用交接：`docs/sub-app-development.md`
 - 实现：`ios/project.yml`、`ios/App/ShellView.swift`、`ios/App/ShellWebView.swift`、`ios/App/ShellWebController.swift`、`ios/App/RecentVisitsModel.swift`、`ios/App/SafariExternalLinkOpener.swift`、`ios/App/URLSessionHTTPClient.swift`、`ios/ShellCore/Sources/ShellCore/ShellCore.swift`、`ios/ShellCore/Sources/ShellCore/RecentVisits.swift`、`ios/ShellCore/Sources/ShellCore/Bridge.swift`、`ios/ShellCore/Sources/ShellCore/HTTPClient.swift`
 - 可执行规格：`ios/ShellCore/Tests/ShellCoreTests/ResolvePathTests.swift`、`ios/ShellCore/Tests/ShellCoreTests/RecentVisitsTests.swift`、`ios/ShellCore/Tests/ShellCoreTests/BridgeTests.swift`
 - 离线自检页：`web/sw/`；桥示例页：`web/bridge/`
-- 验收与故障：`.scratch/shell/issues/`、`docs/setup/ios-install-paths.md`、`docs/setup/troubleshooting.md`
+- 验收与故障：`.scratch/shell/issues/`、`.scratch/storage-cleanup/issues/`、`docs/setup/ios-install-paths.md`、`docs/setup/troubleshooting.md`

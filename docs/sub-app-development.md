@@ -19,6 +19,7 @@
 3. **路径任意**：`https://virgosoy.github.io/<任意路径>/` 都可以，例如 `/pwa-plus/a/`、`/notes/`，也可以来自不同仓库。`/pwa-plus/<subpath>/` 只是本仓库 `web/` 的发布约定，**不是平台要求**。
 4. **页面导航不能去外域**：壳里导航到清单外的域会被拦截（已验证）。但通过桥的 `http_request` 可以请求任意 URL 的**数据**（原生代理，不受 CORS 限制）——这是两回事：导航受限，取数据不受限。
 5. 已真机验证（E1–E4 全通过）：App-Bound Domains 下 **Service Worker 离线 + JS 桥可共存**、**一个域覆盖多个子路径**、**外域被拦**。
+6. **网站数据可能被整体清理**：壳提供「存储与清理」，**可能**删除所有子应用共享的 cookie、localStorage、IndexedDB、离线数据和 HTTP 缓存；清理不按子应用拆分。不要假设数据永久保留；登录态可能被清，子应用要能重新登录。
 
 ## 3. 桥 API（网页侧）
 
@@ -89,6 +90,7 @@ navigator.serviceWorker.register('./sw.js');
 
 - GitHub Pages 的缓存头固定为 `Cache-Control: max-age=600`，**不能自定义**；离线靠 SW，不靠 HTTP 缓存。
 - 注意：iOS 16.x 的 WKWebView 可能驱逐 SW 缓存；重要数据另存（IndexedDB / 原生侧）。
+- 壳的「清除缓存」会删除离线数据并注销 Service Worker；下次联网加载子应用时会重新注册。不要假设离线缓存永久存在。
 
 ## 5. 托管与部署
 
@@ -125,6 +127,7 @@ navigator.serviceWorker.register('./sw.js');
 ## 9. 当前实现约束（来自 ADR-0001 / 现状）
 
 - 固定域名清单，**暂不支持任意宿主 URL**；同一宿主下任意子路径都可以。
+- 壳提供整体网站数据清理；子应用不能通过桥触发清理，也没有按子应用的存储隔离。
 - App-Bound Domains 上限 10 个注册域、不能通配、编译时写死；当前只用了 `virgosoy.github.io` 一个。
 - 完整限制清单（含输入规则、放开方式与记录位置）见 `docs/shell-restrictions.md`（仅本仓库）。
 - 原型壳启动时默认打开 `/pwa-plus/a/`；其他子应用通过地址栏输入路径（或从「最近访问」选择）打开，**不需要改壳**。未来的正式壳若做「子应用菜单/可配置」，由壳侧负责，不在本文档范围。
