@@ -1,22 +1,22 @@
 # 子应用（网页）开发交接说明 — pwa-plus
 
-> **这是一份自包含的交接文档。** 把整份文件交给负责开发网页子应用的 agent 即可，无需其他上下文。
+> **这是一份交接文档，主要面向不熟悉本仓库的 agent。** 网页侧规则是自包含的；标有「仅本仓库」的引用需要 pwa-plus 仓库的访问权，没有也不影响开发。
 > 适用设备（宿主）：iPhone 14 / iOS 16.1.1，个人自用。
-> 日期：2026-12-07。
+> 最后核对：2026-12-11。
 
 ---
 
 ## 1. 背景
 
 - 宿主是一个**自签名的 iOS 壳**（原生 `WKWebView`），它加载并展示一个个「子应用」。
-- **子应用 = 托管在 GitHub Pages 上的普通网页**，被壳加载后可通过注入的 JS 桥调用原生能力。
+- **子应用 = 托管在 `virgosoy` 账号 GitHub Pages 上的普通网页**，被壳加载后可通过注入的 JS 桥调用原生能力。
 - 目标：用一个壳装多个网页子应用，突破 Safari PWA 的限制。
 
 ## 2. 关键事实（务必先读，别搞错）
 
 1. **不需要 PWA**：不需要 `manifest.json`、不需要「可安装」。子应用就是普通 HTML/JS 网页。
-2. 子应用必须托管在**同一个注册域** `virgosoy.github.io` 下（App-Bound Domains 清单只含它）。
-3. 当前路径约定：`https://virgosoy.github.io/pwa-plus/<subpath>/`（每个子应用一个子路径目录）。
+2. 子应用必须托管在**同一个注册域** `virgosoy.github.io` 下（App-Bound Domains 清单只含它），并且必须发布在 **`virgosoy` 账号的 GitHub Pages** 上；**不要配自定义域名**——换 host 就要改壳、重签、重装。
+3. **路径任意**：`https://virgosoy.github.io/<任意路径>/` 都可以，例如 `/pwa-plus/a/`、`/notes/`，也可以来自不同仓库。`/pwa-plus/<subpath>/` 只是本仓库 `web/` 的发布约定，**不是平台要求**。
 4. **页面导航不能去外域**：壳里导航到清单外的域会被拦截（已验证）。但通过桥的 `http_request` 可以请求任意 URL 的**数据**（原生代理，不受 CORS 限制）——这是两回事：导航受限，取数据不受限。
 5. 已真机验证（E1–E4 全通过）：App-Bound Domains 下 **Service Worker 离线 + JS 桥可共存**、**一个域覆盖多个子路径**、**外域被拦**。
 
@@ -72,29 +72,33 @@ const res = await callNative("http_request", {
 - **任何 HTTP 响应（含 4xx/5xx）都会 resolve**，调用方需自己检查 `status`；只有网络失败或超时才 reject。
 - 实际可用的是 HTTPS（iOS ATS 默认拦截 `http://`；`open_external_link` 交给 Safari 的链接不受此限）。
 
-- 示例页：`web/bridge/` 演示特性检测、`open_external_link`、`http_request`，以及不在壳内时降级。
-- MCP 测试页：`web/mcp/` 演示网页侧 MCP 客户端（modern / legacy 双代际、SSE 解析、`x-mcp-header`），见 ADR-0004。
+- 桥示例（公网）：`https://virgosoy.github.io/pwa-plus/bridge/` 演示特性检测、`open_external_link`、`http_request`，以及不在壳内时降级。源码在 `web/bridge/`（仅本仓库）。
+- MCP 测试页（公网）：`https://virgosoy.github.io/pwa-plus/mcp/` 演示网页侧 MCP 客户端（modern / legacy 双代际、SSE 解析、`x-mcp-header`）。源码在 `web/mcp/`，设计见 `docs/adr/0004-web-side-mcp-client.md`（仅本仓库）。
 
 ## 4. 离线（可选，按需添加）
 
 - 需要离线才加 Service Worker；不需要就完全不用加。
-- SW 只能控制它所在目录：放在 `/pwa-plus/<subpath>/sw.js`，scope 就是该子路径，不会影响其他子应用。
+- SW 只能控制它所在目录：放在子应用的部署目录下（如 `.../sw.js`），scope 就是那个目录，不会影响其他子应用；与部署在 `/pwa-plus/` 还是其他路径无关。
 - 注册相对路径，缓存自身：
 
 ```js
 navigator.serviceWorker.register('./sw.js');
 ```
 
-- 现成样例：`web/sw/`（部署在 `/pwa-plus/sw/`），显示 SW 注册状态、网络状态与渲染时间，可用来验证壳的「刷新」在离线时仍由 SW 兜底。
+- 现成样例：`https://virgosoy.github.io/pwa-plus/sw/`（源码 `web/sw/`，仅本仓库），显示 SW 注册状态、网络状态与渲染时间，可用来验证壳的「刷新」在离线时仍由 SW 兜底。
 
 - GitHub Pages 的缓存头固定为 `Cache-Control: max-age=600`，**不能自定义**；离线靠 SW，不靠 HTTP 缓存。
 - 注意：iOS 16.x 的 WKWebView 可能驱逐 SW 缓存；重要数据另存（IndexedDB / 原生侧）。
 
 ## 5. 托管与部署
 
-- 仓库：`virgosoy/pwa-plus`，通过 GitHub Actions 部署到 GitHub Pages（`deploy-pages.yml`）。
-- 站点根：`https://virgosoy.github.io/pwa-plus/`；子应用放各自子路径（如 `a/`、`b/`）。
-- 新增子应用 = 新增一个子路径目录；**同域下新增子路径不需要改 App-Bound 清单、不需要重新签名壳**。
+**唯一硬约束**：HTTPS + host `virgosoy.github.io`，网页必须发布在 `virgosoy` 账号的 GitHub Pages 上。路径本身不受限。
+
+- 本仓库：`virgosoy/pwa-plus`，GitHub Actions（`deploy-pages.yml`）把 `web/` 发布到 `https://virgosoy.github.io/pwa-plus/`。子应用 = `web/` 下的子目录，如 `web/a/` → `/pwa-plus/a/`。
+- 其他仓库：在 `virgosoy` 账号下新建仓库 `foo` 并发布其静态文件，即得到 `https://virgosoy.github.io/foo/`；仓库名为 `virgosoy.github.io` 时发布到站点根。仓库名决定一级路径。
+- 最小步骤：新建/复用仓库 → 放静态文件 → Settings → Pages 选择发布源（Actions 或分支目录）→ 等部署完成 → 用得到的 `https://virgosoy.github.io/...` 路径在壳里打开。
+- 新增子应用（新路径或新仓库）**不需要改 App-Bound 清单、不需要重新签名壳**；同一注册域下的路径可在运行时变化。
+- **不要配置自定义域名**：域名会变成别的主机，不在 App-Bound 清单里，壳无法加载（除非改壳重签）。
 
 ## 6. 开发与调试
 
@@ -113,22 +117,23 @@ navigator.serviceWorker.register('./sw.js');
 - 仅两项能力：`open_external_link`（单向）、`http_request`（请求/响应）。
 - 剪贴板、系统分享**不走桥**，用网页自带 API。
 - 协议：`WKScriptMessageHandlerWithReply`，调用返回 Promise。
-- 详见 `docs/adr/0002-bridge-capabilities-and-protocol.md`。
-- 后续可加：manifest（`apps.json`）驱动的子应用清单、二进制请求、更多原生能力。
+- 详见 `docs/adr/0002-bridge-capabilities-and-protocol.md`（仅本仓库）。
+- 后续可能加（**尚未实现，不要依赖**）：manifest（`apps.json`）驱动的子应用清单、二进制请求、更多原生能力。
 
 > 当前壳已实现 `open_external_link` 与 `http_request`；网页侧按 §3 的 `{action, payload}` 约定写即可。`http_request` 的 `timeout` 单位为毫秒，省略时默认 30 秒。
 
 ## 9. 当前实现约束（来自 ADR-0001 / 现状）
 
-- 固定域名清单，**暂不支持任意 URL**。
+- 固定域名清单，**暂不支持任意宿主 URL**；同一宿主下任意子路径都可以。
 - App-Bound Domains 上限 10 个注册域、不能通配、编译时写死；当前只用了 `virgosoy.github.io` 一个。
-- 完整限制清单（含输入规则、放开方式与记录位置）见 `docs/shell-restrictions.md`。
-- 原型壳目前**硬编码各子应用 URL**；未来的正式壳若做「子应用菜单/可配置」，由壳侧负责，不在本文档范围。
+- 完整限制清单（含输入规则、放开方式与记录位置）见 `docs/shell-restrictions.md`（仅本仓库）。
+- 原型壳启动时默认打开 `/pwa-plus/a/`；其他子应用通过地址栏输入路径（或从「最近访问」选择）打开，**不需要改壳**。未来的正式壳若做「子应用菜单/可配置」，由壳侧负责，不在本文档范围。
 
 ## 10. 参考文件
 
-- 测试页样例（桥 + SW）：`prototype/app-bound-domains-sw/web/index.html`、`web/sw.js`；当前壳的桥示例：`web/bridge/`
-- 一手来源研究：`docs/research/pwa-plus-technical-facts.md`
-- 架构决策：`docs/adr/0001-fixed-host-list-no-arbitrary-url.md`
-- 故障回退：`docs/setup/troubleshooting.md`
-- 开发侧回退与约束：`draft.md`
+- 桥示例（公网）：`https://virgosoy.github.io/pwa-plus/bridge/`；MCP 示例：`https://virgosoy.github.io/pwa-plus/mcp/`
+- SW 离线自检（公网）：`https://virgosoy.github.io/pwa-plus/sw/`；源码 `web/sw/index.html`、`web/sw/sw.js`（仅本仓库）
+- 一手来源研究：`docs/research/pwa-plus-technical-facts.md`（仅本仓库）
+- 架构决策：`docs/adr/0001-fixed-host-list-no-arbitrary-url.md`、`0002-bridge-capabilities-and-protocol.md`、`0003-offline-via-service-worker.md`、`0004-web-side-mcp-client.md`（仅本仓库）
+- 故障回退：`docs/setup/troubleshooting.md`（仅本仓库）
+- 开发侧回退与约束：`draft.md`（仅本仓库）
