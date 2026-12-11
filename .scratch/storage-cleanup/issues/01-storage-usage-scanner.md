@@ -17,3 +17,4 @@
 ## Comments
 
 - 2026-12-11：由 `/grill-with-docs` 定案。所有子应用共享同一 origin，统计只做整体值；不按子应用拆分。目录布局与分类见 `.scratch/storage-cleanup/spec.md`。报告服务必须保留每个来源的失败状态，不能用另一个来源的数字替代。`RecentVisits.removeAll()` 供「清空最近访问」使用。
+- 2026-12-11：已实现。`StorageUsage` / `StorageSource` / `StorageCategory` / `StorageReport`；`StorageUsageScanner(roots:categoryDirectories:)` 递归累加普通文件、跳过符号链接、未知文件归「其他」、缺失目录为 0、根不可读抛 `StorageScanError.rootUnreadable`；`StorageUsageProviding` + `StorageReportService` 用 task group 并发测量，失败来源保留 `.failed`、不回退；`RecentVisits.removeAll()` 清空并持久化。新增 12 项单测；`swift test` 60 项全通过。代码审查后补了多段目录键测试，并让单个文件读取失败只跳过该文件，不影响整次扫描。

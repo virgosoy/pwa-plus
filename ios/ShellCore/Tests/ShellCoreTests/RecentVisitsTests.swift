@@ -28,6 +28,18 @@ final class RecentVisitsTests: XCTestCase {
 
         XCTAssertEqual(reloaded.paths, ["/pwa-plus/a/"])
     }
+
+    func testRemoveAllClearsTheListAndPersists() {
+        let storage = InMemoryRecentVisitsStorage()
+        let visits = RecentVisits(storage: storage)
+        visits.record("/pwa-plus/a/")
+        visits.record("/pwa-plus/b/")
+
+        visits.removeAll()
+
+        XCTAssertEqual(visits.paths, [])
+        XCTAssertEqual(RecentVisits(storage: storage).paths, [])
+    }
 }
 
 private final class InMemoryRecentVisitsStorage: RecentVisitsStorage {

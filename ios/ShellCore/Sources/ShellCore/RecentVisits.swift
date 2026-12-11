@@ -24,4 +24,10 @@ public final class RecentVisits {
         paths.insert(path, at: 0)
         storage.write(paths)
     }
+
+    /// Clear the list and persist the empty result.
+    public func removeAll() {
+        paths.removeAll()
+        storage.write(paths)
+    }
 }
