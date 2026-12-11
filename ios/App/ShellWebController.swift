@@ -40,6 +40,17 @@ final class ShellWebController: ObservableObject {
         webView?.reload()
     }
 
+    /// Presents the system find-in-page panel (ticket 11). The panel is
+    /// keyboard-attached; WebKit dismisses it automatically on main-frame
+    /// loads. `findInteraction` is nil until the web view is in a window and
+    /// `isFindInteractionEnabled` is set, so no-op instead of crashing.
+    func presentFind() {
+        guard let webView, let findInteraction = webView.findInteraction else { return }
+        // The panel requires the web view to be first responder.
+        webView.becomeFirstResponder()
+        findInteraction.presentFindNavigator(showingReplace: false)
+    }
+
     /// KVO delivery thread is unspecified; always publish on the main queue.
     private func observe(
         _ webView: WKWebView,

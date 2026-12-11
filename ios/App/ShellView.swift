@@ -156,6 +156,11 @@ struct ShellView: View {
                 label: "刷新",
                 action: webController.reload
             )
+            navigationButton(
+                systemImage: "magnifyingglass",
+                label: "在页面内查找",
+                action: presentFind
+            )
         }
         .padding(.horizontal, 16)
         .background(.bar, ignoresSafeAreaEdges: .bottom)
@@ -180,6 +185,13 @@ struct ShellView: View {
 
     private func submitPath() {
         open(pathInput)
+    }
+
+    /// Opens the system find bar. Drop address-bar focus first so the web view
+    /// can become first responder and the keyboard attaches to the find panel.
+    private func presentFind() {
+        addressBarFocused = false
+        webController.presentFind()
     }
 
     private func open(_ path: String) {

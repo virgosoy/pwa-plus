@@ -33,6 +33,9 @@ struct ShellWebView: UIViewRepresentable {
         )
 
         let webView = WKWebView(frame: .zero, configuration: configuration)
+        // System find-in-page (ticket 11). Enable it before the view enters a
+        // window so `webView.findInteraction` is available to the magnifier.
+        webView.isFindInteractionEnabled = true
         // Let the user swipe down on the page to dismiss the keyboard; the
         // shell chrome is hidden while the keyboard is up (ticket 10).
         webView.scrollView.keyboardDismissMode = .interactive
