@@ -17,6 +17,7 @@ struct ShellView: View {
     @State private var url: URL
     @State private var loadToken = 0
     @State private var errorMessage: String?
+    @State private var showingStorageSheet = false
     @FocusState private var addressBarFocused: Bool
     @State private var keyboardVisible = false
     /// Bumped when a navigation dismisses the address bar, so a keyboard-show
@@ -43,6 +44,14 @@ struct ShellView: View {
 
                     Button("打开", action: submitPath)
                         .buttonStyle(.borderedProminent)
+
+                    Button(action: presentStorageSheet) {
+                        Image(systemName: "gearshape")
+                            .font(.title3)
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel("存储与清理")
                 }
                 .padding(8)
 
@@ -89,6 +98,11 @@ struct ShellView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
             setKeyboardVisible(false)
+        }
+        .sheet(isPresented: $showingStorageSheet) {
+            StorageSheet(recentVisits: recentVisits)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
         }
     }
 
@@ -192,6 +206,13 @@ struct ShellView: View {
     private func presentFind() {
         addressBarFocused = false
         webController.presentFind()
+    }
+
+    /// Opens the storage sheet. Drop address-bar focus so the keyboard does
+    /// not stay up behind it.
+    private func presentStorageSheet() {
+        addressBarFocused = false
+        showingStorageSheet = true
     }
 
     private func open(_ path: String) {

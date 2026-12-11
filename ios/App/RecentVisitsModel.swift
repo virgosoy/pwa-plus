@@ -19,6 +19,15 @@ final class RecentVisitsModel: ObservableObject {
             paths = visits.paths
         }
     }
+
+    /// Clear the list. Only touches the shell's own recent visits; website
+    /// data is unaffected.
+    func removeAll() {
+        visits.removeAll()
+        if paths != visits.paths {
+            paths = visits.paths
+        }
+    }
 }
 
 /// Persists recent visits in `UserDefaults`, which survives app restarts.
