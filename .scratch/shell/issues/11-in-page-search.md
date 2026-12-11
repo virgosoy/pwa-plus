@@ -37,3 +37,4 @@
   - 已知限制 = 网页输入框聚焦时放大镜不可见（工单 10），需先收起键盘；硬件键盘下系统查找条可能与底栏同屏，真机验收兜底。
   - 范围外 = 替换、正则、选中文字预填、跨子应用搜索、搜索历史、键盘 accessory 入口。
 - 2026-12-11：已实现并本地检查：`ShellWebView` 开启 `isFindInteractionEnabled`；`ShellWebController.presentFind()` 先 `becomeFirstResponder()` 再 `presentFindNavigator(showingReplace: false)`，`findInteraction` 为 nil 时安全返回；`ShellView` 底栏在刷新后加「查找」并先清地址栏焦点。`swift test` 48 项通过；`swift -frontend -parse` App 层无报错。待真机验收后勾选。
+- 2026-12-11：CI `build-ios` 通过（[run 48679797584](https://github.com/virgosoy/pwa-plus/actions/runs/48679797584)）：`xcodebuild` 编译通过，确认 `isFindInteractionEnabled` / `presentFindNavigator` 在 iOS 16.1 SDK 下可用。剩余仅真机验收。
