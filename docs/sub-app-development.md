@@ -69,7 +69,7 @@ const res = await callNative("http_request", {
 - `headers` 由网页**任意自定义**——认证就是网页自己放 token/header。
 - `body` 为文本；`timeout` 单位为毫秒，省略时默认 30000（30 秒）。
 - **桥不转发、不同步 cookie**：不要依赖 web view 的登录态；桥也不使用本地 HTTP 缓存，每次请求都会发到服务器。
-- 返回 `status` / `headers` / `body`（文本）。响应 body 按 **UTF-8** 解码，非 UTF-8（含二进制，图片/文件）会 reject。
+- 返回 `status` / `headers` / `body`（文本）。响应 body 按 `Content-Type` 的 `charset` 解码：支持 UTF-8、GB18030、GBK、GB2312、Big5；缺省或未知 charset 按 UTF-8。无法解码（含二进制，图片/文件）会 reject；请求侧不能指定编码。
 - **任何 HTTP 响应（含 4xx/5xx）都会 resolve**，调用方需自己检查 `status`；只有网络失败或超时才 reject。
 - 实际可用的是 HTTPS（iOS ATS 默认拦截 `http://`；`open_external_link` 交给 Safari 的链接不受此限）。
 
