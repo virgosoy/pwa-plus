@@ -4,7 +4,7 @@
 
 **Blocked by:** 03, 04
 
-**Status:** ready-for-agent
+**Status:** ready-for-human
 
 - [ ] CI 构建两个 scheme，产物可下载：`PwaPlus-unsigned.ipa`（D）、`PwaPlus-SPI-unsigned.ipa`（A）
 - [ ] D：打开 sheet，目录扫描总量 > 0；四类合理；数字与预期一致
@@ -17,6 +17,7 @@
 - [ ] 大数据（50 MB 级别）统计不卡 UI；spinner 正常
 - [ ] 目录缺失 / 两个来源都不可用：显示 0 或「无法统计」；清理按钮可用
 - [ ] 两个 IPA 同 bundle ID；覆盖安装保留数据；iLoader 重签 / 安装均成功
+- [ ] 顺带验证 charset 解码：打开 `/pwa-plus/charset/`，四个用例（新浪 GB18030 / 腾讯 GBK / 腾讯 UTF-8 JSON / PNG 拒绝）全部 ✅
 
 ## Device QA（iPhone 14 / iOS 16.1.1）
 
@@ -28,6 +29,7 @@
 6. 用 `-PWAStorageSimulateSPIUnavailable` 启动 A 构建，确认 WebKit 列「不可用」、扫描列仍在。
 7. 离线状态下清理并尝试「重新加载当前页」，记录失败表现；恢复网络后再试。
 8. 制造 50 MB 级别的网站数据，确认统计期间 UI 可操作、spinner 正常。
+9. 打开 `/pwa-plus/charset/`，依次运行四个用例，确认全部 ✅；记录失败时的 status / 错误信息。
 
 ## Comments
 

@@ -46,7 +46,7 @@
   - `http_request` —— 原生 URLSession 代发 GET/POST，支持自定义 headers、文本 body 与 timeout（毫秒，默认 30000）；返回 `{ status, headers, body }`（文本，按响应 `Content-Type` 的 charset 解码，支持 UTF-8 / GB18030 / GBK / GB2312 / Big5，缺省或未知回退 UTF-8）。任何 HTTP 响应（含 4xx/5xx）都 resolve，调用方自行检查 `status`；网络失败或超时以错误 reject。不转发、不同步 cookie（会话关闭 cookie 存储与自动处理），也不使用本地 HTTP 缓存。
 - 未知 `action` 以错误 reject。
 - 桥只对固定宿主（app-bound 域）可用；普通浏览器中 `window.webkit` 不存在，网页需特性检测并降级。
-- 记录：`docs/adr/0002-bridge-capabilities-and-protocol.md`、`ios/ShellCore/Sources/ShellCore/Bridge.swift`、`ios/ShellCore/Sources/ShellCore/HTTPClient.swift`、`ios/ShellCore/Sources/ShellCore/HTTPTextEncoding.swift`、`ios/App/ShellWebView.swift`、`ios/App/SafariExternalLinkOpener.swift`、`ios/App/URLSessionHTTPClient.swift`、`web/bridge/`。
+- 记录：`docs/adr/0002-bridge-capabilities-and-protocol.md`、`ios/ShellCore/Sources/ShellCore/Bridge.swift`、`ios/ShellCore/Sources/ShellCore/HTTPClient.swift`、`ios/ShellCore/Sources/ShellCore/HTTPTextEncoding.swift`、`ios/App/ShellWebView.swift`、`ios/App/SafariExternalLinkOpener.swift`、`ios/App/URLSessionHTTPClient.swift`、`web/bridge/`、`web/charset/`。
 
 ## 2. 地址栏输入规则（`ShellCore.resolvePath`）
 
@@ -111,5 +111,5 @@
 - 子应用交接：`docs/sub-app-development.md`
 - 实现：`ios/project.yml`、`ios/App/ShellView.swift`、`ios/App/ShellWebView.swift`、`ios/App/ShellWebController.swift`、`ios/App/RecentVisitsModel.swift`、`ios/App/SafariExternalLinkOpener.swift`、`ios/App/URLSessionHTTPClient.swift`、`ios/App/WebsiteDataSizeReader.h`、`ios/App/WebsiteDataSizeReader.m`、`ios/App/DirectoryStorageUsageProvider.swift`、`ios/App/WebKitStorageUsageProvider.swift`、`ios/App/StorageProviders.swift`、`ios/ShellCore/Sources/ShellCore/ShellCore.swift`、`ios/ShellCore/Sources/ShellCore/RecentVisits.swift`、`ios/ShellCore/Sources/ShellCore/Bridge.swift`、`ios/ShellCore/Sources/ShellCore/HTTPClient.swift`、`ios/ShellCore/Sources/ShellCore/HTTPTextEncoding.swift`、`ios/ShellCore/Sources/ShellCore/StorageUsage.swift`、`ios/ShellCore/Sources/ShellCore/StorageUsageScanner.swift`、`ios/ShellCore/Sources/ShellCore/StorageReport.swift`、`ios/ShellCore/Sources/ShellCore/StorageReportService.swift`
 - 可执行规格：`ios/ShellCore/Tests/ShellCoreTests/ResolvePathTests.swift`、`ios/ShellCore/Tests/ShellCoreTests/RecentVisitsTests.swift`、`ios/ShellCore/Tests/ShellCoreTests/BridgeTests.swift`、`ios/ShellCore/Tests/ShellCoreTests/HTTPTextEncodingTests.swift`
-- 离线自检页：`web/sw/`；桥示例页：`web/bridge/`
+- 离线自检页：`web/sw/`；桥示例页：`web/bridge/`；字符集验收页：`web/charset/`
 - 验收与故障：`.scratch/shell/issues/`、`.scratch/storage-cleanup/issues/`、`.scratch/bridge-charset/issues/`、`docs/setup/ios-install-paths.md`、`docs/setup/troubleshooting.md`

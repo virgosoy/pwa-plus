@@ -11,8 +11,9 @@
 - [x] 东财 / 腾讯 UTF-8 JSON 等既有源行为不变；图片与二进制仍 reject，不出现「乱码式成功」
 - [x] 更新 `docs/sub-app-development.md` 中「响应 body 按 UTF-8 解码」的说明
 - [x] 不新增显式 `encoding` 请求参数；不改桥的 action 与返回结构
-- [ ] 真机 E2E（壳内请求新浪行情，`贵州茅台` / `上证指数` 正确）待设备验收
+- [ ] 真机 E2E：工单 05 中打开 `/pwa-plus/charset/`，四个用例全通过
 
 ## Comments
 
 - 2026-12-12：已实现。`ShellCore.HTTPTextEncoding.resolve(contentType:)` 解析 `Content-Type` 的 charset（参数名大小写不敏感、允许引号/空格/其他参数、引号内分号不拆分），白名单 UTF-8 / GB18030 / GBK / GB2312 / Big5，缺省或未知回退 UTF-8；GBK 与 GB2312 按 GB18030 解码。App `URLSessionHTTPClient` 用 CoreFoundation `GB_18030_2000` / `big5` 选择 `String.Encoding`，解码失败错误信息带目标编码。未加显式 `encoding` 参数；`Bridge`、返回结构与 session 语义未动。文档更新 `docs/sub-app-development.md` 与 `docs/shell-restrictions.md`。评审后移除了超出白名单的 `x-gbk` / `big5-hkscs` 别名（后者映射到普通 Big5 会丢 HKSCS 字符），`displayName` 收到枚举上。`swift test` 68 项全过；App 文件 D / SPI 两种条件 parse 通过；真机解码待验收。
+- 2026-12-12：新增 `web/charset/` 验收页（部署到 `/pwa-plus/charset/`）：壳内可运行四个用例——新浪 GB18030（带 Referer / 浏览器 UA，断言「贵州茅台」「上证指数」）、腾讯 `qt.gtimg.cn` GBK（断言「贵州茅台」）、腾讯 ifzq UTF-8 JSON（断言 `"code":0`）、PNG（应 reject）；页面自动显示 ✅/❌ 与原始 status/headers/body。普通浏览器打开时提示需在壳内并禁用按钮。真机执行并入工单 05；Sina handoff 已关闭。

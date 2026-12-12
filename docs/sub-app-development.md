@@ -74,6 +74,7 @@ const res = await callNative("http_request", {
 - 实际可用的是 HTTPS（iOS ATS 默认拦截 `http://`；`open_external_link` 交给 Safari 的链接不受此限）。
 
 - 桥示例（公网）：`https://virgosoy.github.io/pwa-plus/bridge/` 演示特性检测、`open_external_link`、`http_request`，以及不在壳内时降级。源码在 `web/bridge/`（仅本仓库）。
+- 字符集验收页（公网）：`https://virgosoy.github.io/pwa-plus/charset/` 在壳内验证新浪 GB18030、腾讯 GBK、腾讯 UTF-8 JSON 与二进制拒绝。源码在 `web/charset/`（仅本仓库）。
 - MCP 测试页（公网）：`https://virgosoy.github.io/pwa-plus/mcp/` 演示网页侧 MCP 客户端（modern / legacy 双代际、SSE 解析、`x-mcp-header`）。源码在 `web/mcp/`，设计见 `docs/adr/0004-web-side-mcp-client.md`（仅本仓库）。
 
 ## 4. 离线（可选，按需添加）
