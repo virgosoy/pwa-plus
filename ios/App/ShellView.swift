@@ -100,9 +100,12 @@ struct ShellView: View {
             setKeyboardVisible(false)
         }
         .sheet(isPresented: $showingStorageSheet) {
-            StorageSheet(recentVisits: recentVisits)
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
+            StorageSheet(
+                recentVisits: recentVisits,
+                webController: webController
+            )
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
         }
     }
 

@@ -51,6 +51,7 @@ struct ShellWebView: UIViewRepresentable {
             forName: bridgeName,
             contentWorld: .page
         )
+        coordinator.controller.detach(uiView)
     }
 
     func updateUIView(_ webView: WKWebView, context: Context) {
@@ -60,7 +61,9 @@ struct ShellWebView: UIViewRepresentable {
         webView.load(URLRequest(url: url))
     }
 
-    func makeCoordinator() -> Coordinator { Coordinator(onNavigate: onNavigate) }
+    func makeCoordinator() -> Coordinator {
+        Coordinator(controller: controller, onNavigate: onNavigate)
+    }
 
     private var loadRequest: LoadRequest {
         LoadRequest(url: url, token: loadToken)
@@ -74,12 +77,14 @@ struct ShellWebView: UIViewRepresentable {
     final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandlerWithReply {
         var lastLoad: LoadRequest?
         var onNavigate: (URL) -> Void
+        let controller: ShellWebController
         private let core = ShellCore(
             linkOpener: SafariExternalLinkOpener(),
             httpClient: URLSessionHTTPClient()
         )
 
-        init(onNavigate: @escaping (URL) -> Void) {
+        init(controller: ShellWebController, onNavigate: @escaping (URL) -> Void) {
+            self.controller = controller
             self.onNavigate = onNavigate
         }
 

@@ -11,6 +11,9 @@ final class ShellWebController: ObservableObject {
     @Published private(set) var canGoBack = false
     /// Mirrors `WKWebView.canGoForward` for the forward button.
     @Published private(set) var canGoForward = false
+    /// True while a web view is attached. The storage sheet disables its
+    /// 「重新加载当前页」 button when there is nothing to reload.
+    @Published private(set) var canReload = false
 
     private weak var webView: WKWebView?
     private var canGoBackObservation: NSKeyValueObservation?
@@ -18,12 +21,26 @@ final class ShellWebController: ObservableObject {
 
     func attach(_ webView: WKWebView) {
         self.webView = webView
+        canReload = true
         canGoBackObservation = observe(webView, \.canGoBack) { [weak self] in
             self?.canGoBack = $0
         }
         canGoForwardObservation = observe(webView, \.canGoForward) { [weak self] in
             self?.canGoForward = $0
         }
+    }
+
+    /// Called when the web view leaves the hierarchy. The controller only
+    /// keeps a weak reference, so clearing it here keeps `canReload` honest
+    /// instead of leaving the sheet's reload button enabled with no target.
+    func detach(_ webView: WKWebView) {
+        guard self.webView === webView else { return }
+        self.webView = nil
+        canGoBackObservation = nil
+        canGoForwardObservation = nil
+        canReload = false
+        canGoBack = false
+        canGoForward = false
     }
 
     func goBack() {

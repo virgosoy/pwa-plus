@@ -1,7 +1,7 @@
 # pwa-plus 壳限制清单
 
 > 单一入口：壳当前强制的限制、原因、放开方式，以及对应的记录位置。
-> 最后核对：2026-12-11（工单 01/02 真机验收通过；存储与清理为设计定稿，待实现）。适用设备：iPhone 14 / iOS 16.1.1。
+> 最后核对：2026-12-12（工单 01/02 真机验收通过；03/04 已实现，待真机验收）。适用设备：iPhone 14 / iOS 16.1.1。
 > 本文件是索引；与 ADR / spec / 代码冲突时，以它们为准（顺序：ADR → spec → 代码+测试）。
 
 ## 1. 平台层（iOS / WebKit）
@@ -28,7 +28,9 @@
 - 所有子应用共享 `WKWebsiteDataStore.default()`；cookie/localStorage 共享，不做隔离。
 - 壳提供「存储与清理」：查看网站数据占用并整体清理，不按子应用拆分。
 - 两个编译变体：`PwaPlus`（D，只扫描沙盒目录，公开 API）与 `PwaPlus-SPI`（A，WebKit 私有 SPI 与目录扫描并排显示）。SPI 不可用时只让 WebKit 列显示「不可用」，不替换目录扫描。
-- 记录：`.scratch/shell/spec.md`、`.scratch/storage-cleanup/spec.md`、`ios/App/WebsiteDataSizeReader.h`、`ios/App/WebsiteDataSizeReader.m`、`ios/App/DirectoryStorageUsageProvider.swift`、`ios/App/WebKitStorageUsageProvider.swift`、`ios/App/StorageProviders.swift`、`ios/project.yml`。
+- 两档清理，均先确认、不可撤销：**清除缓存（保留登录）** 删除 HTTP / 内存 / 离线缓存与 Service Worker 注册，保留 Cookie、localStorage、IndexedDB、FileSystem；Service Worker 会注销，下次联网加载子应用时自动重新注册。**清除全部网站数据** 删除 `allWebsiteDataTypes()`，所有子应用退出登录。最近访问存在 `UserDefaults`，两档都不影响。
+- 清理后不自动重载；用户手动点「重新加载当前页」。
+- 记录：`.scratch/shell/spec.md`、`.scratch/storage-cleanup/spec.md`、`ios/App/WebsiteDataSizeReader.h`、`ios/App/WebsiteDataSizeReader.m`、`ios/App/DirectoryStorageUsageProvider.swift`、`ios/App/WebKitStorageUsageProvider.swift`、`ios/App/StorageProviders.swift`、`ios/App/WebsiteDataCleaner.swift`、`ios/App/StorageSheet.swift`、`ios/project.yml`。
 
 ### 1.4 离线
 

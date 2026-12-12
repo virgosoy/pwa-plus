@@ -2,16 +2,25 @@ import ShellCore
 import SwiftUI
 
 /// The 「存储与清理」 sheet: website data usage per source, the shell's own
-/// recent-visit list, and the cleanup actions wired up by ticket 04.
+/// recent-visit list, and the two website-data cleanup tiers.
 struct StorageSheet: View {
     @ObservedObject var recentVisits: RecentVisitsModel
+    /// Owns the page the reload button acts on and reports whether a web
+    /// view is attached.
+    @ObservedObject var webController: ShellWebController
 
     @StateObject private var model: StorageSheetModel
     @State private var confirmingClearRecentVisits = false
+    @State private var confirmingClearCache = false
+    @State private var confirmingClearAll = false
     @Environment(\.dismiss) private var dismiss
 
-    init(recentVisits: RecentVisitsModel) {
+    init(
+        recentVisits: RecentVisitsModel,
+        webController: ShellWebController
+    ) {
         self.recentVisits = recentVisits
+        self.webController = webController
         _model = StateObject(wrappedValue: StorageSheetModel())
     }
 
@@ -38,6 +47,30 @@ struct StorageSheet: View {
                 Button("取消", role: .cancel) {}
             } message: {
                 Text("只清空壳保存的最近访问列表，不影响网站数据或登录状态。")
+            }
+            .confirmationDialog(
+                "清除缓存？",
+                isPresented: $confirmingClearCache,
+                titleVisibility: .visible
+            ) {
+                Button("清除缓存", role: .destructive) {
+                    Task { await model.clean(.cacheOnly) }
+                }
+                Button("取消", role: .cancel) {}
+            } message: {
+                Text("清除 HTTP 缓存、内存缓存、离线数据和 Service Worker 注册。Cookie、localStorage、IndexedDB 等登录数据保留。Service Worker 会注销，下次联网打开子应用时自动重新注册。此操作不可撤销。")
+            }
+            .confirmationDialog(
+                "清除全部网站数据？",
+                isPresented: $confirmingClearAll,
+                titleVisibility: .visible
+            ) {
+                Button("清除全部网站数据", role: .destructive) {
+                    Task { await model.clean(.all) }
+                }
+                Button("取消", role: .cancel) {}
+            } message: {
+                Text("删除所有子应用的 Cookie、localStorage、IndexedDB、缓存与离线数据。所有子应用将退出登录，未同步的本地数据会丢失。最近访问列表保留。此操作不可撤销。")
             }
         }
     }
@@ -192,16 +225,37 @@ struct StorageSheet: View {
 
     private var cleanupSection: some View {
         Section {
-            // Ticket 04 wires these up; until then they stay disabled
-            // placeholders that make the two tiers visible.
-            Button("清除缓存（保留登录）") {}
-                .disabled(true)
-            Button("清除全部网站数据", role: .destructive) {}
-                .disabled(true)
+            Button("清除缓存（保留登录）") {
+                confirmingClearCache = true
+            }
+            .disabled(model.isCleaning)
+
+            Button("清除全部网站数据", role: .destructive) {
+                confirmingClearAll = true
+            }
+            .disabled(model.isCleaning)
+
+            if model.isCleaning {
+                HStack(spacing: 8) {
+                    ProgressView()
+                    Text("正在清理…")
+                        .foregroundColor(.secondary)
+                }
+                .accessibilityElement(children: .combine)
+            }
+
+            if model.didFinishCleanup {
+                Label("已完成", systemImage: "checkmark.circle.fill")
+                    .foregroundColor(.green)
+                Button("重新加载当前页") {
+                    webController.reload()
+                }
+                .disabled(!webController.canReload)
+            }
         } header: {
             Text("清理")
         } footer: {
-            Text("清理功能将在后续接入，按钮暂不可用。")
+            Text("清除缓存保留登录状态；清除全部会退出所有子应用的登录。最近访问列表不受影响。")
         }
     }
 
@@ -216,7 +270,7 @@ struct StorageSheet: View {
                 Label("重新统计", systemImage: "arrow.clockwise")
                     .labelStyle(.titleAndIcon)
             }
-            .disabled(model.isMeasuring)
+            .disabled(model.isMeasuring || model.isCleaning)
         }
         ToolbarItem(placement: .navigationBarTrailing) {
             Button("完成") {
