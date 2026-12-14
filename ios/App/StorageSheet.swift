@@ -85,6 +85,11 @@ struct StorageSheet: View {
             } else {
                 websiteDataTable
             }
+            NavigationLink {
+                StorageMethodologyView(sources: model.sources)
+            } label: {
+                Label("口径说明", systemImage: "info.circle")
+            }
         } header: {
             Text("网站数据")
         } footer: {
@@ -281,7 +286,7 @@ struct StorageSheet: View {
     }
 }
 
-private extension StorageSource {
+extension StorageSource {
     var title: String {
         switch self {
         case .webKit: return "WebKit"
@@ -290,7 +295,7 @@ private extension StorageSource {
     }
 }
 
-private extension StorageCategory {
+extension StorageCategory {
     var title: String {
         switch self {
         case .httpCache: return "HTTP 缓存"

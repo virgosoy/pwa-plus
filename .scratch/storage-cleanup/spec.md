@@ -81,6 +81,7 @@ Status: ready-for-agent
     - D：「目录扫描：累加 `Library/WebKit/WebsiteData` 与 `Library/Caches/WebKit` 下的文件大小。数字为读取时的快照。『其他』包含 Cookie 等未单列的数据。」
   - 最近访问只显示条数，不显示字节。
   - 打开 sheet 时测量；「重新统计」重测；清理完成后重测。
+  - 网站数据区提供「口径说明」入口（`NavigationLink`，始终可见），进入详情页解释：当前构建启用的来源、四类口径对照（WebKit 类型 vs 目录路径）、「其他」的兜底内容、离线数据差异（WebKit 不含 `CacheStorage`）、合计口径（WebKit 分类之和可能因口径/取整略高于合计，此时「其他」按 0 显示）以及读取时快照说明。只展示当前构建启用的来源；D 构建注明未启用 WebKit 测量。不改变表格数字与上述脚注。
 
 - **清理**：
   - **清除缓存（保留登录）**：`WKWebsiteDataTypeDiskCache`、`MemoryCache`、`OfflineWebApplicationCache`、`FetchCache`、`ServiceWorkerRegistrations`。保留 `Cookies`、`LocalStorage`、`SessionStorage`、`IndexedDBDatabases`、`WebSQLDatabases`、`FileSystem` 等。
