@@ -17,7 +17,7 @@
 - [ ] 大数据（50 MB 级别）统计不卡 UI；spinner 正常
 - [ ] 目录缺失 / 两个来源都不可用：显示 0 或「无法统计」；清理按钮可用
 - [ ] 两个 IPA 同 bundle ID；覆盖安装保留数据；iLoader 重签 / 安装均成功
-- [ ] 顺带验证 charset 解码：打开 `/pwa-plus/charset/`，四个用例（新浪 GB18030 / 腾讯 GBK / 腾讯 UTF-8 JSON / PNG 拒绝）全部 ✅
+- [x] 顺带验证 charset 解码：打开 `/pwa-plus/charset/`，四个用例（新浪 GB18030 / 腾讯 GBK / 腾讯 UTF-8 JSON / PNG 拒绝）全部 ✅（2026-12-14，A/ReleaseSPI e656812）
 
 ## Device QA（iPhone 14 / iOS 16.1.1）
 
