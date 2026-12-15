@@ -9,13 +9,15 @@ struct ShellView: View {
     /// deploy-pages workflow at this path.
     private static let defaultPath = "/pwa-plus/a/"
     private static let core = ShellCore()
-    private static let defaultURL = try! core.resolvePath(defaultPath)
 
-    @StateObject private var webController = ShellWebController()
+    @StateObject private var webViewManager = InstanceWebViewManager()
+    /// Used by the storage sheet when no instance is visible, so the sheet
+    /// still renders with its reload button disabled.
+    @StateObject private var detachedController = ShellWebController()
     @StateObject private var recentVisits = RecentVisitsModel()
+    /// A single running instance until ticket 03 wires instance commands.
+    @State private var launchInstanceID = UUID()
     @State private var pathInput: String
-    @State private var url: URL
-    @State private var loadToken = 0
     @State private var errorMessage: String?
     @State private var showingStorageSheet = false
     @FocusState private var addressBarFocused: Bool
@@ -26,7 +28,6 @@ struct ShellView: View {
 
     init() {
         _pathInput = State(initialValue: Self.defaultPath)
-        _url = State(initialValue: Self.defaultURL)
     }
 
     var body: some View {
@@ -71,13 +72,12 @@ struct ShellView: View {
                 Divider()
             }
 
-            ShellWebView(
-                url: url,
-                loadToken: loadToken,
-                controller: webController,
-                onNavigate: handleNavigation
+            ShellWebHost(
+                manager: webViewManager,
+                onNavigationEvent: handleNavigation
             )
         }
+        .onAppear(perform: ensureLaunchInstance)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !hidesChrome {
                 navigationBar
@@ -102,7 +102,7 @@ struct ShellView: View {
         .sheet(isPresented: $showingStorageSheet) {
             StorageSheet(
                 recentVisits: recentVisits,
-                webController: webController
+                webController: webViewManager.visibleController ?? detachedController
             )
             .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
@@ -153,30 +153,106 @@ struct ShellView: View {
         .padding(.bottom, 8)
     }
 
-    /// Browser-style back/reload controls under the web view.
+    /// Browser-style back/reload controls under the current instance's WebView.
+    @ViewBuilder
     private var navigationBar: some View {
+        if let controller = webViewManager.visibleController {
+            ShellNavigationBar(
+                controller: controller,
+                onFind: presentFind
+            )
+        }
+    }
+
+    private func submitPath() {
+        open(pathInput)
+    }
+
+    /// Opens the system find bar. Drop address-bar focus first so the web view
+    /// can become first responder and the keyboard attaches to the find panel.
+    private func presentFind() {
+        addressBarFocused = false
+        webViewManager.visibleController?.presentFind()
+    }
+
+    /// Opens the storage sheet. Drop address-bar focus so the keyboard does
+    /// not stay up behind it.
+    private func presentStorageSheet() {
+        addressBarFocused = false
+        showingStorageSheet = true
+    }
+
+    /// Create and show the default instance once on launch.
+    private func ensureLaunchInstance() {
+        guard webViewManager.createWebView(
+            instanceID: launchInstanceID,
+            entryPath: Self.defaultPath,
+            lastPath: Self.defaultPath
+        ) else { return }
+        webViewManager.show(launchInstanceID)
+    }
+
+    private func open(_ path: String) {
+        do {
+            let url = try Self.core.resolvePath(path)
+            pathInput = path
+            errorMessage = nil
+            // Clear the keyboard state and the address-bar focus together.
+            // Otherwise hidesChrome turns true between the focus change and
+            // the keyboard-hide notification, and the chrome flashes away.
+            // The epoch also discards a keyboard-show notification that is
+            // still in flight.
+            keyboardVisible = false
+            keyboardShowEpoch += 1
+            addressBarFocused = false
+            webViewManager.load(url: url, for: launchInstanceID)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    /// Keep the address bar in step with same-domain links tapped in the page
+    /// and remember every successfully loaded fixed-host path.
+    private func handleNavigation(_ event: ShellWebNavigationEvent) {
+        guard event.instanceID == launchInstanceID,
+              case .didFinish(let navigatedURL, _) = event.kind,
+              Self.core.isOnFixedHost(navigatedURL) else { return }
+        let path = Self.core.relativePath(for: navigatedURL)
+        pathInput = path
+        recentVisits.record(path)
+        errorMessage = nil
+    }
+}
+
+/// Bottom bar observing one instance's controller so back/forward disabled
+/// states follow whichever instance is currently visible.
+private struct ShellNavigationBar: View {
+    @ObservedObject var controller: ShellWebController
+    let onFind: () -> Void
+
+    var body: some View {
         HStack(spacing: 8) {
             navigationButton(
                 systemImage: "chevron.backward",
                 label: "返回",
-                isEnabled: webController.canGoBack,
-                action: webController.goBack
+                isEnabled: controller.canGoBack,
+                action: controller.goBack
             )
             navigationButton(
                 systemImage: "chevron.forward",
                 label: "前进",
-                isEnabled: webController.canGoForward,
-                action: webController.goForward
+                isEnabled: controller.canGoForward,
+                action: controller.goForward
             )
             navigationButton(
                 systemImage: "arrow.clockwise",
                 label: "刷新",
-                action: webController.reload
+                action: controller.reload
             )
             navigationButton(
                 systemImage: "magnifyingglass",
                 label: "在页面内查找",
-                action: presentFind
+                action: onFind
             )
         }
         .padding(.horizontal, 16)
@@ -198,52 +274,5 @@ struct ShellView: View {
         }
         .disabled(!isEnabled)
         .accessibilityLabel(label)
-    }
-
-    private func submitPath() {
-        open(pathInput)
-    }
-
-    /// Opens the system find bar. Drop address-bar focus first so the web view
-    /// can become first responder and the keyboard attaches to the find panel.
-    private func presentFind() {
-        addressBarFocused = false
-        webController.presentFind()
-    }
-
-    /// Opens the storage sheet. Drop address-bar focus so the keyboard does
-    /// not stay up behind it.
-    private func presentStorageSheet() {
-        addressBarFocused = false
-        showingStorageSheet = true
-    }
-
-    private func open(_ path: String) {
-        do {
-            url = try Self.core.resolvePath(path)
-            pathInput = path
-            loadToken += 1
-            errorMessage = nil
-            // Clear the keyboard state and the address-bar focus together.
-            // Otherwise hidesChrome turns true between the focus change and
-            // the keyboard-hide notification, and the chrome flashes away.
-            // The epoch also discards a keyboard-show notification that is
-            // still in flight.
-            keyboardVisible = false
-            keyboardShowEpoch += 1
-            addressBarFocused = false
-        } catch {
-            errorMessage = error.localizedDescription
-        }
-    }
-
-    /// Keep the address bar in step with same-domain links tapped in the page
-    /// and remember every successfully loaded fixed-host path.
-    private func handleNavigation(_ navigatedURL: URL) {
-        guard Self.core.isOnFixedHost(navigatedURL) else { return }
-        let path = Self.core.relativePath(for: navigatedURL)
-        pathInput = path
-        recentVisits.record(path)
-        errorMessage = nil
     }
 }

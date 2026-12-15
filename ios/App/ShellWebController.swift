@@ -2,9 +2,9 @@ import Combine
 import Foundation
 import WebKit
 
-/// Imperative actions on the `WKWebView` owned by `ShellWebView`.
-/// SwiftUI cannot reach into the representable directly, so `ShellView` holds
-/// one controller and the web view attaches itself when it is created.
+/// Imperative actions on one instance's `WKWebView`. Each running instance
+/// owns a separate controller, attached by `InstanceWebViewManager` when the
+/// instance's WebView is created and detached when it is destroyed.
 final class ShellWebController: ObservableObject {
     /// Mirrors `WKWebView.canGoBack` so the back button can be disabled when
     /// there is nowhere to go.
