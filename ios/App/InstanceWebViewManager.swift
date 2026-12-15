@@ -101,12 +101,6 @@ final class InstanceWebViewManager: ObservableObject {
         applyVisibility()
     }
 
-    /// Load a new fixed-host URL into an existing instance's WebView.
-    func load(url: URL, for instanceID: UUID) {
-        guard let entry = entries[instanceID], core.isOnFixedHost(url) else { return }
-        entry.webView.load(URLRequest(url: url))
-    }
-
     /// Destroy an instance's WebView and detach its controller. Hidden
     /// WebViews are only removed here, when the instance no longer runs.
     func remove(_ instanceID: UUID) {

@@ -142,11 +142,31 @@ public final class InstanceSession {
         instances.first { $0.id == id }
     }
 
+    /// Running instances in most-recently-used-first order.
+    public var runningInstances: [Instance] {
+        instances.filter { $0.state == .running }.sorted(by: Self.isMoreRecent)
+    }
+
+    /// The target of 「上一个 app」: the most recently used running instance
+    /// other than the current one. Nil when fewer than two running instances
+    /// exist, meaning the command is disabled.
+    public var previousAppTarget: Instance? {
+        let running = runningInstances
+        guard running.count >= 2 else { return nil }
+        return running.first { $0.id != currentInstanceID }
+    }
+
+    /// Toggle back to the previous app. Activation updates the most-recent
+    /// order, so calling this twice returns to the starting instance.
+    @discardableResult
+    public func switchToPreviousApp() -> Instance? {
+        guard let target = previousAppTarget else { return nil }
+        return activate(target.id)
+    }
+
     /// Running instances for `path`, most recently used first.
     public func runningInstances(forPath path: String) -> [Instance] {
-        instances
-            .filter { $0.entryPath == path && $0.state == .running }
-            .sorted(by: Self.isMoreRecent)
+        runningInstances.filter { $0.entryPath == path }
     }
 
     /// Apply the address-bar open rule for `path`.

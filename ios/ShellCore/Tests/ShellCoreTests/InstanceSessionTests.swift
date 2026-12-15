@@ -500,4 +500,40 @@ final class InstanceSessionTests: XCTestCase {
         XCTAssertEqual(reused?.state, .running)
         XCTAssertEqual(reused?.lastPath, "/pwa-plus/a/")
     }
+
+    func testPreviousAppTogglesBetweenTheTwoMostRecentRunningInstances() {
+        let session = makeSession()
+        session.createNewInstance(forPath: "/pwa-plus/a/")
+        let b = session.createNewInstance(forPath: "/pwa-plus/b/")
+        let c = session.createNewInstance(forPath: "/pwa-plus/c/")
+        XCTAssertEqual(session.currentInstanceID, c.id)
+
+        let firstSwitch = session.switchToPreviousApp()
+        XCTAssertEqual(firstSwitch?.id, b.id)
+        XCTAssertEqual(session.currentInstanceID, b.id)
+
+        let secondSwitch = session.switchToPreviousApp()
+        XCTAssertEqual(secondSwitch?.id, c.id)
+        XCTAssertEqual(session.currentInstanceID, c.id)
+    }
+
+    func testPreviousAppIsUnavailableWithFewerThanTwoRunningInstances() {
+        let settings = AppSettings(storage: InMemoryAppSettingsStorage())
+        settings.retainedInstanceCount = 1
+        let session = makeSession(settings: settings)
+
+        XCTAssertNil(session.previousAppTarget)
+        XCTAssertNil(session.switchToPreviousApp())
+
+        let a = session.createNewInstance(forPath: "/pwa-plus/a/")
+        XCTAssertNil(session.previousAppTarget)
+        XCTAssertNil(session.switchToPreviousApp())
+
+        let b = session.createNewInstance(forPath: "/pwa-plus/b/")
+        XCTAssertEqual(session.instance(a.id)?.state, .evicted)
+        XCTAssertEqual(session.currentInstanceID, b.id)
+        XCTAssertNil(session.previousAppTarget)
+        XCTAssertNil(session.switchToPreviousApp())
+        XCTAssertEqual(session.currentInstanceID, b.id)
+    }
 }

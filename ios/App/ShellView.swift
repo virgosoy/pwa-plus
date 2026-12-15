@@ -11,12 +11,12 @@ struct ShellView: View {
     private static let core = ShellCore()
 
     @StateObject private var webViewManager = InstanceWebViewManager()
+    @StateObject private var sessionModel = InstanceSessionModel()
     /// Used by the storage sheet when no instance is visible, so the sheet
     /// still renders with its reload button disabled.
     @StateObject private var detachedController = ShellWebController()
     @StateObject private var recentVisits = RecentVisitsModel()
-    /// A single running instance until ticket 03 wires instance commands.
-    @State private var launchInstanceID = UUID()
+    @State private var didConfigureSession = false
     @State private var pathInput: String
     @State private var errorMessage: String?
     @State private var showingStorageSheet = false
@@ -26,7 +26,14 @@ struct ShellView: View {
     /// notification still in flight cannot hide the chrome.
     @State private var keyboardShowEpoch = 0
 
-    init() {
+    /// Seam for ticket 06's running-instance chooser panel: the address bar
+    /// hands it the matching running instances, and the panel dispatches
+    /// select / new / cancel without changing state. Absent until then, a
+    /// submitted path with running instances leaves the session unchanged.
+    private let onChooseRunningInstances: (([Instance]) -> Void)?
+
+    init(onChooseRunningInstances: (([Instance]) -> Void)? = nil) {
+        self.onChooseRunningInstances = onChooseRunningInstances
         _pathInput = State(initialValue: Self.defaultPath)
     }
 
@@ -77,7 +84,7 @@ struct ShellView: View {
                 onNavigationEvent: handleNavigation
             )
         }
-        .onAppear(perform: ensureLaunchInstance)
+        .onAppear(perform: configureSession)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !hidesChrome {
                 navigationBar
@@ -122,7 +129,8 @@ struct ShellView: View {
         }
     }
 
-    /// Recently loaded sub-app paths, newest first. Tapping one re-opens it.
+    /// Recently loaded sub-app paths, newest first. Tapping one switches to
+    /// or opens an instance; long-pressing forces a new same-path instance.
     private var recentVisitsBar: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("最近访问")
@@ -132,18 +140,34 @@ struct ShellView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(recentVisits.paths, id: \.self) { path in
-                        Button {
-                            open(path)
-                        } label: {
-                            Text(path)
-                                .font(.footnote)
-                                .lineLimit(1)
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 6)
-                                .background(Capsule().fill(Color.secondary.opacity(0.15)))
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("打开 \(path)")
+                        Text(path)
+                            .font(.footnote)
+                            .lineLimit(1)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(Capsule().fill(Color.secondary.opacity(0.15)))
+                            .contentShape(Rectangle())
+                            .gesture(
+                                LongPressGesture(minimumDuration: 0.5)
+                                    .exclusively(before: TapGesture())
+                                    .onEnded { value in
+                                        switch value {
+                                        case .first(true):
+                                            forceNewInstance(forPath: path)
+                                        case .first(false):
+                                            break
+                                        case .second:
+                                            openFromRecentVisit(path)
+                                        }
+                                    }
+                            )
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityAddTraits(.isButton)
+                            .accessibilityLabel("打开 \(path)")
+                            .accessibilityHint("长按新建实例")
+                            .accessibilityAction(.default) {
+                                openFromRecentVisit(path)
+                            }
                     }
                 }
             }
@@ -165,7 +189,7 @@ struct ShellView: View {
     }
 
     private func submitPath() {
-        open(pathInput)
+        openFromAddressBar(pathInput)
     }
 
     /// Opens the system find bar. Drop address-bar focus first so the web view
@@ -182,45 +206,147 @@ struct ShellView: View {
         showingStorageSheet = true
     }
 
-    /// Create and show the default instance once on launch.
-    private func ensureLaunchInstance() {
-        guard webViewManager.createWebView(
-            instanceID: launchInstanceID,
-            entryPath: Self.defaultPath,
-            lastPath: Self.defaultPath
-        ) else { return }
-        webViewManager.show(launchInstanceID)
+    /// Create and show the default instance once on launch. A restored
+    /// placeholder with the same entry path is reused instead of adding a
+    /// duplicate card; other restored placeholders stay not open.
+    private func configureSession() {
+        guard !didConfigureSession else { return }
+        didConfigureSession = true
+        let manager = webViewManager
+        sessionModel.onInstanceEvicted = { [weak manager] instanceID in
+            manager?.remove(instanceID)
+        }
+        switch sessionModel.openFromAddressBar(Self.defaultPath) {
+        case .opened(let instance):
+            showOpenedInstance(instance)
+        case .choose(let choices):
+            presentInstanceChooser(choices)
+        }
     }
 
-    private func open(_ path: String) {
+    /// Address-bar submission: validate the input with the existing rules,
+    /// then apply the instance open rule (new card, reuse a placeholder, or
+    /// let the caller choose among running instances).
+    private func openFromAddressBar(_ input: String) {
         do {
-            let url = try Self.core.resolvePath(path)
-            pathInput = path
+            let path = try normalizedPath(for: input)
             errorMessage = nil
-            // Clear the keyboard state and the address-bar focus together.
-            // Otherwise hidesChrome turns true between the focus change and
-            // the keyboard-hide notification, and the chrome flashes away.
-            // The epoch also discards a keyboard-show notification that is
-            // still in flight.
-            keyboardVisible = false
-            keyboardShowEpoch += 1
-            addressBarFocused = false
-            webViewManager.load(url: url, for: launchInstanceID)
+            clearAddressBarFocusAndKeyboard()
+            switch sessionModel.openFromAddressBar(path) {
+            case .opened(let instance):
+                presentInstance(instance)
+            case .choose(let choices):
+                presentInstanceChooser(choices)
+            }
         } catch {
             errorMessage = error.localizedDescription
         }
     }
 
-    /// Keep the address bar in step with same-domain links tapped in the page
-    /// and remember every successfully loaded fixed-host path.
+    /// Seam for ticket 06's running-instance chooser panel. It consumes the
+    /// candidates and dispatches select (`activateInstance`), new
+    /// (`createNewInstance(forPath:)`), or cancel (no-op). Until then, a
+    /// submitted path with running instances leaves the session unchanged.
+    private func presentInstanceChooser(_ choices: [Instance]) {
+        onChooseRunningInstances?(choices)
+    }
+
+    /// Recent-visit tap rule: switch to a running instance, reuse a
+    /// placeholder, or create a new running instance.
+    private func openFromRecentVisit(_ input: String) {
+        do {
+            let path = try normalizedPath(for: input)
+            showOpenedInstance(sessionModel.openFromRecentVisit(path))
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    /// Recent-visit long press: force a new same-path instance even when a
+    /// running instance or placeholder already exists.
+    private func forceNewInstance(forPath input: String) {
+        do {
+            let path = try normalizedPath(for: input)
+            showOpenedInstance(sessionModel.createNewInstance(forPath: path))
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    /// Switch to a specific card: a running instance becomes visible, or a
+    /// placeholder card is reloaded.
+    private func activateInstance(_ id: Instance.ID) {
+        guard let instance = sessionModel.activate(id) else { return }
+        showOpenedInstance(instance)
+    }
+
+    /// Toggle between the two most recently used running instances. The
+    /// entry button (ticket 06) disables itself when this is unavailable.
+    private func switchToPreviousApp() {
+        guard let instance = sessionModel.switchToPreviousApp() else { return }
+        showOpenedInstance(instance)
+    }
+
+    /// Close a card: destroy its WebView (or drop its placeholder) and switch
+    /// to the previous running instance, or enter the start page state when
+    /// no running instance remains.
+    private func closeInstance(_ id: Instance.ID) {
+        sessionModel.close(id)
+        webViewManager.remove(id)
+        guard let current = sessionModel.currentInstance else { return }
+        showOpenedInstance(current)
+    }
+
+    /// Show an instance selected by a user action: reflect its last path in
+    /// the address bar, drop the address-bar keyboard/focus, and display it.
+    private func showOpenedInstance(_ instance: Instance) {
+        pathInput = instance.lastPath
+        errorMessage = nil
+        clearAddressBarFocusAndKeyboard()
+        presentInstance(instance)
+    }
+
+    /// Ensure the instance's WebView exists (created and loading its
+    /// effective path on first show; reused as-is while running) and make it
+    /// the visible instance.
+    private func presentInstance(_ instance: Instance) {
+        _ = webViewManager.createWebView(
+            instanceID: instance.id,
+            entryPath: instance.entryPath,
+            lastPath: instance.lastPath
+        )
+        webViewManager.show(instance.id)
+    }
+
+    private func normalizedPath(for input: String) throws -> String {
+        let url = try Self.core.resolvePath(input)
+        return Self.core.relativePath(for: url)
+    }
+
+    /// Clear the keyboard state and the address-bar focus together.
+    /// Otherwise hidesChrome turns true between the focus change and the
+    /// keyboard-hide notification, and the chrome flashes away. The epoch
+    /// also discards a keyboard-show notification that is still in flight.
+    private func clearAddressBarFocusAndKeyboard() {
+        keyboardVisible = false
+        keyboardShowEpoch += 1
+        addressBarFocused = false
+    }
+
+    /// Keep the address bar in step with the current instance's loads and
+    /// remember every successfully loaded fixed-host path. An in-page load
+    /// updates only the current instance's last path, title, address bar and
+    /// recent visits; it never creates a card or switches instances.
     private func handleNavigation(_ event: ShellWebNavigationEvent) {
-        guard event.instanceID == launchInstanceID,
-              case .didFinish(let navigatedURL, _) = event.kind,
+        guard let currentInstanceID = sessionModel.currentInstanceID,
+              event.instanceID == currentInstanceID,
+              case .didFinish(let navigatedURL, let title) = event.kind,
               Self.core.isOnFixedHost(navigatedURL) else { return }
         let path = Self.core.relativePath(for: navigatedURL)
         pathInput = path
         recentVisits.record(path)
         errorMessage = nil
+        sessionModel.recordPageLoad(path: path, title: title)
     }
 }
 
