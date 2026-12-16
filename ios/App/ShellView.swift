@@ -20,6 +20,7 @@ struct ShellView: View {
     @State private var pathInput: String
     @State private var errorMessage: String?
     @State private var showingStorageSheet = false
+    @State private var showingSwitcher = false
     @FocusState private var addressBarFocused: Bool
     @State private var keyboardVisible = false
     /// Bumped when a navigation dismisses the address bar, so a keyboard-show
@@ -113,6 +114,16 @@ struct ShellView: View {
             )
             .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
+        }
+        .fullScreenCover(isPresented: $showingSwitcher) {
+            SwitcherScreen(
+                previews: webViewManager.previews,
+                cards: sessionModel.cards,
+                currentInstanceID: sessionModel.currentInstanceID,
+                onSelect: selectFromSwitcher,
+                onClose: closeInstance,
+                onDismiss: { showingSwitcher = false }
+            )
         }
     }
 
@@ -295,6 +306,22 @@ struct ShellView: View {
         webViewManager.close(id)
         guard let current = sessionModel.currentInstance else { return }
         showOpenedInstance(current)
+    }
+
+    /// Present the full-screen switcher. The switcher entries (ticket 06)
+    /// call this; it drops the address-bar keyboard/focus and refreshes the
+    /// visible instance's preview before showing the cards.
+    func presentSwitcher() {
+        clearAddressBarFocusAndKeyboard()
+        webViewManager.refreshVisibleSnapshot()
+        showingSwitcher = true
+    }
+
+    /// Switcher card tap: switch to a running instance or reload a placeholder,
+    /// then close the switcher.
+    private func selectFromSwitcher(_ id: Instance.ID) {
+        showingSwitcher = false
+        activateInstance(id)
     }
 
     /// Show an instance selected by a user action: reflect its last path in
