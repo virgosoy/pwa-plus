@@ -26,6 +26,8 @@ final class InstanceWebViewManager: ObservableObject {
     }
 
     lazy var containerView = ShellWebContainerView()
+    /// In-memory switcher screenshots keyed by instance id.
+    let previews = InstancePreviewStore()
     @Published private(set) var visibleInstanceID: UUID?
 
     /// Navigation events from any instance, bound to the instance id.
@@ -33,6 +35,11 @@ final class InstanceWebViewManager: ObservableObject {
 
     private let core = ShellCore()
     private var entries: [UUID: Entry] = [:]
+    /// Latest capture request generation per instance, so a superseded
+    /// capture's completion does not act on deferred eviction removal.
+    private var latestCaptureGenerations: [UUID: Int] = [:]
+    /// Evicted instances whose WebView must stay alive until their capture lands.
+    private var removalsWaitingForCapture: Set<UUID> = []
 
     var visibleController: ShellWebController? {
         guard let id = visibleInstanceID else { return nil }
@@ -45,7 +52,12 @@ final class InstanceWebViewManager: ObservableObject {
     /// — never recreated or reloaded.
     @discardableResult
     func createWebView(instanceID: UUID, entryPath: String, lastPath: String) -> Bool {
-        if entries[instanceID] != nil { return true }
+        if entries[instanceID] != nil {
+            // A revived evicted card whose deferred capture is still in flight
+            // must get a fresh WebView that reloads, not the retiring one.
+            guard removalsWaitingForCapture.remove(instanceID) != nil else { return true }
+            remove(instanceID)
+        }
         guard let url = resolveLoadURL(entryPath: entryPath, lastPath: lastPath) else {
             return false
         }
@@ -93,17 +105,53 @@ final class InstanceWebViewManager: ObservableObject {
 
     /// Show one running instance. Only visibility changes; the WebView stays
     /// in the container hierarchy at full size and the page is not reloaded.
+    /// Leaving the previously visible instance captures its preview first.
     func show(_ instanceID: UUID) {
         guard entries[instanceID] != nil else { return }
         if visibleInstanceID != instanceID {
+            if let previous = visibleInstanceID {
+                captureSnapshot(for: previous)
+            }
             visibleInstanceID = instanceID
         }
         applyVisibility()
     }
 
+    /// Refresh the visible instance's preview when the switcher opens. The
+    /// capture is asynchronous and non-blocking; `previews` publishes when
+    /// it lands.
+    func refreshVisibleSnapshot() {
+        guard let id = visibleInstanceID else { return }
+        captureSnapshot(for: id)
+    }
+
+    /// LRU eviction: keep the card's last screenshot, then tear down its
+    /// WebView. The visible page is captured first so the retained preview is
+    /// current and the WebView stays alive until the capture lands.
+    func evict(_ instanceID: UUID) {
+        guard entries[instanceID] != nil else { return }
+        if visibleInstanceID == instanceID {
+            removalsWaitingForCapture.insert(instanceID)
+            captureSnapshot(for: instanceID)
+        } else {
+            remove(instanceID)
+        }
+    }
+
+    /// Close a card: destroy its WebView and release its in-memory screenshot.
+    /// Unlike eviction, a closed card keeps neither WebView nor preview.
+    func close(_ instanceID: UUID) {
+        previews.remove(instanceID)
+        remove(instanceID)
+    }
+
     /// Destroy an instance's WebView and detach its controller. Hidden
     /// WebViews are only removed here, when the instance no longer runs.
+    /// Stored previews are managed separately (`evict` keeps them, `close`
+    /// releases them).
     func remove(_ instanceID: UUID) {
+        removalsWaitingForCapture.remove(instanceID)
+        latestCaptureGenerations.removeValue(forKey: instanceID)
         guard let entry = entries.removeValue(forKey: instanceID) else { return }
         entry.coordinator.onEvent = nil
         entry.webView.stopLoading()
@@ -125,6 +173,19 @@ final class InstanceWebViewManager: ObservableObject {
         }
         if let visibleInstanceID, let entry = entries[visibleInstanceID] {
             containerView.bringSubviewToFront(entry.webView)
+        }
+    }
+
+    private func captureSnapshot(for instanceID: UUID) {
+        guard let entry = entries[instanceID] else { return }
+        let generation = (latestCaptureGenerations[instanceID] ?? 0) + 1
+        latestCaptureGenerations[instanceID] = generation
+        previews.captureSnapshot(of: entry.webView, for: instanceID) { [weak self] in
+            guard let self,
+                  self.latestCaptureGenerations[instanceID] == generation else { return }
+            if self.removalsWaitingForCapture.remove(instanceID) != nil {
+                self.remove(instanceID)
+            }
         }
     }
 

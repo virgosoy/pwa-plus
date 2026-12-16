@@ -214,7 +214,7 @@ struct ShellView: View {
         didConfigureSession = true
         let manager = webViewManager
         sessionModel.onInstanceEvicted = { [weak manager] instanceID in
-            manager?.remove(instanceID)
+            manager?.evict(instanceID)
         }
         switch sessionModel.openFromAddressBar(Self.defaultPath) {
         case .opened(let instance):
@@ -287,12 +287,12 @@ struct ShellView: View {
         showOpenedInstance(instance)
     }
 
-    /// Close a card: destroy its WebView (or drop its placeholder) and switch
-    /// to the previous running instance, or enter the start page state when
-    /// no running instance remains.
+    /// Close a card: destroy its WebView, release its in-memory screenshot,
+    /// and switch to the previous running instance, or enter the start page
+    /// state when no running instance remains.
     private func closeInstance(_ id: Instance.ID) {
         sessionModel.close(id)
-        webViewManager.remove(id)
+        webViewManager.close(id)
         guard let current = sessionModel.currentInstance else { return }
         showOpenedInstance(current)
     }
