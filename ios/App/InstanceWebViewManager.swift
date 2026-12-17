@@ -125,6 +125,11 @@ final class InstanceWebViewManager: ObservableObject {
         captureSnapshot(for: id)
     }
 
+    /// Dismiss any keyboard owned by the visible instance's page.
+    func endEditing() {
+        visibleController?.endEditing()
+    }
+
     /// LRU eviction: keep the card's last screenshot, then tear down its
     /// WebView. The visible page is captured first so the retained preview is
     /// current and the WebView stays alive until the capture lands.

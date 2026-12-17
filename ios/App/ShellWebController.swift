@@ -57,6 +57,11 @@ final class ShellWebController: ObservableObject {
         webView?.reload()
     }
 
+    /// Dismiss the page keyboard, e.g. before full-screen shell UI covers it.
+    func endEditing() {
+        webView?.endEditing(true)
+    }
+
     /// Presents the system find-in-page panel (ticket 11). The panel is
     /// keyboard-attached; WebKit dismisses it automatically on main-frame
     /// loads. `findInteraction` is nil until the web view is in a window and

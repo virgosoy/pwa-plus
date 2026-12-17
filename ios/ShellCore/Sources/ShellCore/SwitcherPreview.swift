@@ -20,7 +20,6 @@ public struct SwitcherPreview: Equatable {
         self.state = instance.state
         self.hasImage = hasImage
         self.isDimmed = hasImage && instance.state != .running
-        let trimmedTitle = instance.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        self.fallbackText = trimmedTitle.isEmpty ? instance.entryPath : trimmedTitle
+        self.fallbackText = instance.trimmedTitle ?? instance.entryPath
     }
 }

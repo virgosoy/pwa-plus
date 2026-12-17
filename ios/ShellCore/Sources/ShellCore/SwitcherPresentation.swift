@@ -27,14 +27,7 @@ public struct SwitcherPresentation: Equatable {
         currentInstanceID: Instance.ID?,
         hasImage: (Instance.ID) -> Bool
     ) {
-        let orderedCards = cards.enumerated()
-            .sorted { lhs, rhs in
-                if lhs.element.lastUsed != rhs.element.lastUsed {
-                    return lhs.element.lastUsed > rhs.element.lastUsed
-                }
-                return lhs.offset < rhs.offset
-            }
-            .map(\.element)
+        let orderedCards = mostRecentlyUsedFirst(cards)
         let cardsPerEntryPath = Dictionary(grouping: orderedCards, by: \.entryPath)
             .mapValues(\.count)
         self.cards = orderedCards.map { instance in

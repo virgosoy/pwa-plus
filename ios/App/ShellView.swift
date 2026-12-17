@@ -17,26 +17,16 @@ struct ShellView: View {
     @StateObject private var detachedController = ShellWebController()
     @StateObject private var recentVisits = RecentVisitsModel()
     @State private var didConfigureSession = false
-    @State private var pathInput: String
+    @State private var pathInput: String = ShellView.defaultPath
     @State private var errorMessage: String?
     @State private var showingStorageSheet = false
     @State private var showingSwitcher = false
+    @State private var pendingChooser: PendingInstanceChooser?
     @FocusState private var addressBarFocused: Bool
     @State private var keyboardVisible = false
     /// Bumped when a navigation dismisses the address bar, so a keyboard-show
     /// notification still in flight cannot hide the chrome.
     @State private var keyboardShowEpoch = 0
-
-    /// Seam for ticket 06's running-instance chooser panel: the address bar
-    /// hands it the matching running instances, and the panel dispatches
-    /// select / new / cancel without changing state. Absent until then, a
-    /// submitted path with running instances leaves the session unchanged.
-    private let onChooseRunningInstances: (([Instance]) -> Void)?
-
-    init(onChooseRunningInstances: (([Instance]) -> Void)? = nil) {
-        self.onChooseRunningInstances = onChooseRunningInstances
-        _pathInput = State(initialValue: Self.defaultPath)
-    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -80,14 +70,13 @@ struct ShellView: View {
                 Divider()
             }
 
-            ShellWebHost(
-                manager: webViewManager,
-                onNavigationEvent: handleNavigation
-            )
+            webArea
         }
         .onAppear(perform: configureSession)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if !hidesChrome {
+            if hidesChrome {
+                compactEntryBar
+            } else {
                 navigationBar
             }
         }
@@ -140,6 +129,45 @@ struct ShellView: View {
         }
     }
 
+    /// The multi-WebView host, with the recent-visits start page covering it
+    /// when no instance is running. The host stays mounted so hiding the start
+    /// page never removes WebViews from the container hierarchy.
+    private var webArea: some View {
+        ZStack {
+            ShellWebHost(
+                manager: webViewManager,
+                onNavigationEvent: handleNavigation
+            )
+            if didConfigureSession && sessionModel.isShowingStartPage {
+                StartPageView(
+                    paths: recentVisits.paths,
+                    onOpen: openFromRecentVisit
+                )
+            }
+        }
+        .sheet(item: $pendingChooser, onDismiss: restoreAddressBarAfterChooser) { chooser in
+            InstanceChooserScreen(
+                previews: webViewManager.previews,
+                choices: chooser.choices,
+                currentInstanceID: sessionModel.currentInstanceID,
+                onSelect: selectFromChooser,
+                onCreateNew: createNewFromChooser,
+                onCancel: cancelChooser
+            )
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
+        }
+    }
+
+    /// After the chooser closes, keep the address bar in step with the current
+    /// instance: cancel restores its path, while select / create-new already
+    /// moved the current instance and set the same value.
+    private func restoreAddressBarAfterChooser() {
+        if let current = sessionModel.currentInstance {
+            pathInput = current.lastPath
+        }
+    }
+
     /// Recently loaded sub-app paths, newest first. Tapping one switches to
     /// or opens an instance; long-pressing forces a new same-path instance.
     private var recentVisitsBar: some View {
@@ -175,9 +203,12 @@ struct ShellView: View {
                             .accessibilityElement(children: .ignore)
                             .accessibilityAddTraits(.isButton)
                             .accessibilityLabel("打开 \(path)")
-                            .accessibilityHint("长按新建实例")
+                            .accessibilityHint("点按打开，长按新建实例")
                             .accessibilityAction(.default) {
                                 openFromRecentVisit(path)
+                            }
+                            .accessibilityAction(named: Text("新建实例")) {
+                                forceNewInstance(forPath: path)
                             }
                     }
                 }
@@ -188,15 +219,67 @@ struct ShellView: View {
         .padding(.bottom, 8)
     }
 
-    /// Browser-style back/reload controls under the current instance's WebView.
+    /// Bottom bar: browser controls plus the switcher entries. When no
+    /// instance is running (start page), the page controls are disabled but
+    /// the switcher entries stay usable for placeholder cards.
     @ViewBuilder
     private var navigationBar: some View {
         if let controller = webViewManager.visibleController {
             ShellNavigationBar(
                 controller: controller,
+                canSwitchToPreviousApp: sessionModel.canSwitchToPreviousApp,
+                onPreviousApp: switchToPreviousApp,
+                onShowSwitcher: presentSwitcher,
                 onFind: presentFind
             )
+        } else {
+            ShellNavigationBarPlaceholder(
+                canSwitchToPreviousApp: sessionModel.canSwitchToPreviousApp,
+                onPreviousApp: switchToPreviousApp,
+                onShowSwitcher: presentSwitcher
+            )
         }
+    }
+
+    /// Compact entry bar shown above the keyboard while the chrome is hidden.
+    private var compactEntryBar: some View {
+        HStack(spacing: 12) {
+            compactEntryButton(
+                systemImage: "arrow.left.arrow.right",
+                label: "上一个 app",
+                isEnabled: sessionModel.canSwitchToPreviousApp,
+                action: switchToPreviousApp
+            )
+            compactEntryButton(
+                systemImage: "rectangle.stack",
+                label: "切换",
+                action: presentSwitcher
+            )
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .background(.bar, ignoresSafeAreaEdges: .bottom)
+        .overlay(alignment: .top) { Divider() }
+    }
+
+    private func compactEntryButton(
+        systemImage: String,
+        label: String,
+        isEnabled: Bool = true,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Label(label, systemImage: systemImage)
+                .font(.footnote.weight(.medium))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(Capsule().fill(Color.secondary.opacity(0.15)))
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .disabled(!isEnabled)
+        .accessibilityLabel(label)
     }
 
     private func submitPath() {
@@ -254,12 +337,26 @@ struct ShellView: View {
         }
     }
 
-    /// Seam for ticket 06's running-instance chooser panel. It consumes the
-    /// candidates and dispatches select (`activateInstance`), new
-    /// (`createNewInstance(forPath:)`), or cancel (no-op). Until then, a
-    /// submitted path with running instances leaves the session unchanged.
+    /// Present the running-instance chooser for an address-bar submission that
+    /// matches running instances. Opening the panel changes no session state;
+    /// cancelling or dismissing it likewise leaves the session unchanged.
     private func presentInstanceChooser(_ choices: [Instance]) {
-        onChooseRunningInstances?(choices)
+        webViewManager.refreshVisibleSnapshot()
+        pendingChooser = PendingInstanceChooser(choices: choices)
+    }
+
+    private func selectFromChooser(_ id: Instance.ID) {
+        pendingChooser = nil
+        activateInstance(id)
+    }
+
+    private func createNewFromChooser(_ path: String) {
+        pendingChooser = nil
+        showOpenedInstance(sessionModel.createNewInstance(forPath: path))
+    }
+
+    private func cancelChooser() {
+        pendingChooser = nil
     }
 
     /// Recent-visit tap rule: switch to a running instance, reuse a
@@ -295,6 +392,7 @@ struct ShellView: View {
     /// entry button (ticket 06) disables itself when this is unavailable.
     private func switchToPreviousApp() {
         guard let instance = sessionModel.switchToPreviousApp() else { return }
+        webViewManager.endEditing()
         showOpenedInstance(instance)
     }
 
@@ -308,11 +406,12 @@ struct ShellView: View {
         showOpenedInstance(current)
     }
 
-    /// Present the full-screen switcher. The switcher entries (ticket 06)
-    /// call this; it drops the address-bar keyboard/focus and refreshes the
-    /// visible instance's preview before showing the cards.
+    /// Present the full-screen switcher. It drops the address-bar focus, ends
+    /// page editing so the keyboard cannot cover the switcher, and refreshes
+    /// the visible instance's preview before showing the cards.
     func presentSwitcher() {
         clearAddressBarFocusAndKeyboard()
+        webViewManager.endEditing()
         webViewManager.refreshVisibleSnapshot()
         showingSwitcher = true
     }
@@ -377,10 +476,72 @@ struct ShellView: View {
     }
 }
 
+/// Address-bar running-instance chooser request. Carries the matching running
+/// instances; the sheet reads them and dispatches select / create-new /
+/// cancel actions.
+private struct PendingInstanceChooser: Identifiable {
+    let id = UUID()
+    let choices: [Instance]
+}
+
 /// Bottom bar observing one instance's controller so back/forward disabled
 /// states follow whichever instance is currently visible.
 private struct ShellNavigationBar: View {
     @ObservedObject var controller: ShellWebController
+    let canSwitchToPreviousApp: Bool
+    let onPreviousApp: () -> Void
+    let onShowSwitcher: () -> Void
+    let onFind: () -> Void
+
+    var body: some View {
+        ShellNavigationBarContent(
+            canGoBack: controller.canGoBack,
+            canGoForward: controller.canGoForward,
+            canReload: controller.canReload,
+            canSwitchToPreviousApp: canSwitchToPreviousApp,
+            onBack: controller.goBack,
+            onForward: controller.goForward,
+            onReload: controller.reload,
+            onPreviousApp: onPreviousApp,
+            onShowSwitcher: onShowSwitcher,
+            onFind: onFind
+        )
+    }
+}
+
+/// Bottom bar shown while no instance is running: page controls are disabled,
+/// while the switcher entries remain available for placeholder cards.
+private struct ShellNavigationBarPlaceholder: View {
+    let canSwitchToPreviousApp: Bool
+    let onPreviousApp: () -> Void
+    let onShowSwitcher: () -> Void
+
+    var body: some View {
+        ShellNavigationBarContent(
+            canGoBack: false,
+            canGoForward: false,
+            canReload: false,
+            canSwitchToPreviousApp: canSwitchToPreviousApp,
+            onBack: {},
+            onForward: {},
+            onReload: {},
+            onPreviousApp: onPreviousApp,
+            onShowSwitcher: onShowSwitcher,
+            onFind: {}
+        )
+    }
+}
+
+private struct ShellNavigationBarContent: View {
+    let canGoBack: Bool
+    let canGoForward: Bool
+    let canReload: Bool
+    let canSwitchToPreviousApp: Bool
+    let onBack: () -> Void
+    let onForward: () -> Void
+    let onReload: () -> Void
+    let onPreviousApp: () -> Void
+    let onShowSwitcher: () -> Void
     let onFind: () -> Void
 
     var body: some View {
@@ -388,27 +549,40 @@ private struct ShellNavigationBar: View {
             navigationButton(
                 systemImage: "chevron.backward",
                 label: "返回",
-                isEnabled: controller.canGoBack,
-                action: controller.goBack
+                isEnabled: canGoBack,
+                action: onBack
             )
             navigationButton(
                 systemImage: "chevron.forward",
                 label: "前进",
-                isEnabled: controller.canGoForward,
-                action: controller.goForward
+                isEnabled: canGoForward,
+                action: onForward
             )
             navigationButton(
                 systemImage: "arrow.clockwise",
                 label: "刷新",
-                action: controller.reload
+                isEnabled: canReload,
+                action: onReload
             )
             navigationButton(
                 systemImage: "magnifyingglass",
                 label: "在页面内查找",
+                isEnabled: canReload,
                 action: onFind
             )
+            navigationButton(
+                systemImage: "arrow.left.arrow.right",
+                label: "上一个 app",
+                isEnabled: canSwitchToPreviousApp,
+                action: onPreviousApp
+            )
+            navigationButton(
+                systemImage: "rectangle.stack",
+                label: "切换",
+                action: onShowSwitcher
+            )
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 12)
         .background(.bar, ignoresSafeAreaEdges: .bottom)
         .overlay(alignment: .top) { Divider() }
     }
