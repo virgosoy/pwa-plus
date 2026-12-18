@@ -155,5 +155,5 @@ Status: ready-for-agent
 - 目标设备：iPhone 14 / iOS 16.1.1，个人自用、自签名。
 - 术语以 `GLOSSARY.md` 为准（实例 / 入口相对路径 / 运行中 / 已回收 / 未打开 / 切换器 / 卡片 / 保留实例个数 / 切换器截图 / 最近访问 / 网站数据 / 清理）。
 - 相关决策：ADR-0001（固定宿主）、ADR-0002（桥）、ADR-0003（SW 离线）、ADR-0005（多实例保活与可替换切换器界面）。
-- 相关文件：`ios/App/ShellView.swift`、`ios/App/ShellWebView.swift`、`ios/App/ShellWebController.swift`、`ios/App/StorageSheet.swift`、`ios/App/RecentVisitsModel.swift`、`ios/ShellCore/Sources/ShellCore/`、`docs/shell-restrictions.md`、`docs/sub-app-development.md`、`draft.md` §G。
+- 相关文件：`ios/App/ShellView.swift`、`ios/App/ShellWebView.swift`、`ios/App/ShellWebController.swift`、`ios/App/SettingsSheet.swift`、`ios/App/RecentVisitsModel.swift`、`ios/ShellCore/Sources/ShellCore/`、`docs/shell-restrictions.md`、`docs/sub-app-development.md`、`draft.md` §G。
 - 工单：`01-instance-model`、`02-multi-webview-host`、`03-instance-commands`、`04-snapshot-previews`、`05-switcher-ui`、`06-switcher-entries`、`07-settings-panel`、`08-focus-scroll-restore`、`09-restart-restore`、`10-device-qa-and-docs`。

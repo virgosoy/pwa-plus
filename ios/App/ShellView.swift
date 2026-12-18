@@ -19,7 +19,7 @@ struct ShellView: View {
     @State private var didConfigureSession = false
     @State private var pathInput: String = ShellView.defaultPath
     @State private var errorMessage: String?
-    @State private var showingStorageSheet = false
+    @State private var showingSettings = false
     @State private var showingSwitcher = false
     @State private var pendingChooser: PendingInstanceChooser?
     @FocusState private var addressBarFocused: Bool
@@ -44,13 +44,13 @@ struct ShellView: View {
                     Button("打开", action: submitPath)
                         .buttonStyle(.borderedProminent)
 
-                    Button(action: presentStorageSheet) {
+                    Button(action: presentSettings) {
                         Image(systemName: "gearshape")
                             .font(.title3)
                             .frame(minWidth: 44, minHeight: 44)
                             .contentShape(Rectangle())
                     }
-                    .accessibilityLabel("存储与清理")
+                    .accessibilityLabel("设置")
                 }
                 .padding(8)
 
@@ -96,10 +96,11 @@ struct ShellView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
             setKeyboardVisible(false)
         }
-        .sheet(isPresented: $showingStorageSheet) {
-            StorageSheet(
+        .sheet(isPresented: $showingSettings) {
+            SettingsSheet(
                 recentVisits: recentVisits,
-                webController: webViewManager.visibleController ?? detachedController
+                webController: webViewManager.visibleController ?? detachedController,
+                appSettings: sessionModel.settingsModel
             )
             .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
@@ -293,11 +294,11 @@ struct ShellView: View {
         webViewManager.visibleController?.presentFind()
     }
 
-    /// Opens the storage sheet. Drop address-bar focus so the keyboard does
+    /// Opens the settings sheet. Drop address-bar focus so the keyboard does
     /// not stay up behind it.
-    private func presentStorageSheet() {
+    private func presentSettings() {
         addressBarFocused = false
-        showingStorageSheet = true
+        showingSettings = true
     }
 
     /// Create and show the default instance once on launch. A restored

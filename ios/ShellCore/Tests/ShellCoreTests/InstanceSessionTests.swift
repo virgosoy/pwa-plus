@@ -119,6 +119,22 @@ final class InstanceSessionTests: XCTestCase {
         XCTAssertEqual(session.cards.count, 3)
     }
 
+    func testLoweringRetainedInstanceCountNotifiesEvictionCallbacks() {
+        let settings = AppSettings(storage: InMemoryAppSettingsStorage())
+        let session = makeSession(settings: settings)
+        let a = session.createNewInstance(forPath: "/pwa-plus/a/")
+        let b = session.createNewInstance(forPath: "/pwa-plus/b/")
+        let c = session.createNewInstance(forPath: "/pwa-plus/c/")
+        var evictedIDs: [UUID] = []
+        session.onInstanceEvicted = { evictedIDs.append($0) }
+
+        settings.retainedInstanceCount = 1
+
+        XCTAssertEqual(evictedIDs, [a.id, b.id])
+        XCTAssertEqual(session.instance(c.id)?.state, .running)
+        XCTAssertEqual(session.currentInstanceID, c.id)
+    }
+
     func testActivatingEvictedCardReloadsLastPathAndBecomesRunning() {
         let settings = AppSettings(storage: InMemoryAppSettingsStorage())
         let session = makeSession(settings: settings)

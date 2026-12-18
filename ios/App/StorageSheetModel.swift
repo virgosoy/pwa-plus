@@ -2,8 +2,9 @@ import Combine
 import Foundation
 import ShellCore
 
-/// Drives the storage sheet: measures every enabled source in the background,
-/// keeps one display state per source, and runs the cleanup tiers.
+/// Drives the storage and cleanup part of the settings sheet: measures every
+/// enabled source in the background, keeps one display state per source, and
+/// runs the cleanup tiers.
 ///
 /// A failed source stays failed — it is never replaced by another source's
 /// numbers. Measurement results and cleanup transitions are published on the

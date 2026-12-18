@@ -7,7 +7,11 @@ import ShellCore
 /// exposes the open/switch/close commands. `ShellView` mirrors the resulting
 /// current instance onto `InstanceWebViewManager`.
 final class InstanceSessionModel: ObservableObject {
-    let settings: AppSettings
+    let settingsModel: AppSettingsModel
+
+    var settings: AppSettings {
+        settingsModel.settings
+    }
 
     @Published private(set) var cards: [Instance]
     @Published private(set) var currentInstanceID: Instance.ID?
@@ -22,11 +26,16 @@ final class InstanceSessionModel: ObservableObject {
 
     init(
         sessionStorage: SessionStorage = UserDefaultsSessionStorage(),
-        settingsStorage: AppSettingsStorage = UserDefaultsAppSettingsStorage()
+        settingsStorage: AppSettingsStorage = UserDefaultsAppSettingsStorage(),
+        screenshotStore: SwitcherScreenshotStore = .appDefault()
     ) {
-        let settings = AppSettings(storage: settingsStorage)
+        let settingsModel = AppSettingsModel(
+            settingsStorage: settingsStorage,
+            screenshotStore: screenshotStore
+        )
+        let settings = settingsModel.settings
         let session = InstanceSession(settings: settings, storage: sessionStorage)
-        self.settings = settings
+        self.settingsModel = settingsModel
         self.session = session
         _cards = Published(initialValue: session.cards)
         _currentInstanceID = Published(initialValue: session.currentInstanceID)

@@ -53,6 +53,22 @@ final class AppSettingsTests: XCTestCase {
         XCTAssertEqual(second, [2, 3])
     }
 
+    func testNotifiesAllKeepSwitcherScreenshotsObserversUntilRemoved() {
+        let settings = AppSettings(storage: InMemoryAppSettingsStorage())
+        var first: [Bool] = []
+        var second: [Bool] = []
+        let firstID = settings.addKeepSwitcherScreenshotsObserver { first.append($0) }
+        settings.addKeepSwitcherScreenshotsObserver { second.append($0) }
+
+        settings.keepSwitcherScreenshots = true
+        settings.removeKeepSwitcherScreenshotsObserver(firstID)
+        settings.keepSwitcherScreenshots = false
+        settings.keepSwitcherScreenshots = false
+
+        XCTAssertEqual(first, [true])
+        XCTAssertEqual(second, [true, false])
+    }
+
     func testPersistsAcrossInstances() {
         let storage = InMemoryAppSettingsStorage()
         let settings = AppSettings(storage: storage)
