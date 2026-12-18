@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pwa-plus 切换器验收页</title>
+<style>
+  body { font-family: -apple-system, system-ui, sans-serif; margin: 16px; line-height: 1.5; }
+  h1 { font-size: 1.4rem; }
+  h2 { font-size: 1.1rem; margin-top: 24px; }
+  label { display: block; margin: 8px 0; }
+  input, textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; font-size: 1rem; padding: 8px; }
+  code { word-break: break-all; }
+</style>
+</head>
+<body>
+<h1>切换器验收页</h1>
+<p>当前 URL：<code id="url"></code></p>
+<p>本 WebView 加载次数：<b id="load-count"></b>（切换实例不重载时应保持不变；同一 WebView 内刷新会递增，WebView 重建后从 1 重新计数）</p>
+<p>本页渲染于：<code id="rendered"></code></p>
+<p>当前滚动位置：<code id="scroll-y">0</code> px</p>
+
+<h2>输入测试</h2>
+<label>单行输入：<input id="note" type="text" placeholder="在这里输入文字" autocapitalize="off"></label>
+<label>多行输入：<textarea id="notes" rows="3" placeholder="在这里输入多行文字"></textarea></label>
+<p>同域链接：<a href="../b/">切到子应用 b</a></p>
+
+<h2>滚动测试</h2>
+<ol id="rows"></ol>
+
+<script>
+document.getElementById('url').textContent = location.href;
+document.getElementById('rendered').textContent = new Date().toLocaleString();
+
+const KEY = 'pwa-plus-switcher-load-count';
+const loadCount = Number(sessionStorage.getItem(KEY) || '0') + 1;
+sessionStorage.setItem(KEY, String(loadCount));
+document.getElementById('load-count').textContent = loadCount;
+
+const scrollY = document.getElementById('scroll-y');
+function updateScroll() { scrollY.textContent = Math.round(window.scrollY); }
+updateScroll();
+addEventListener('scroll', updateScroll, { passive: true });
+
+const rows = document.getElementById('rows');
+for (let i = 1; i <= 40; i++) {
+  const li = document.createElement('li');
+  li.textContent = '滚动行 ' + i;
+  rows.appendChild(li);
+}
+</script>
+</body>
+</html>

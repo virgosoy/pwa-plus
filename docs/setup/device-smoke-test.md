@@ -4,6 +4,7 @@
 > 记录日期：2026-12-09。
 > 对应工单：`.scratch/shell/issues/07-device-smoke-and-resign.md`。
 > 目标：走完 MVP 前 6 项验收，并验证第 7 项（重新签名续用）的**操作流程**；真实的 7 天到期事件需在 2026-12-16 前后复核。
+> 2026-12-18 起，多实例保活、切换器与三个切换器设置的真机验收另见 `docs/setup/app-switcher-qa.md`（工单 `.scratch/app-switcher/issues/10-device-qa-and-docs.md`）。
 
 ---
 

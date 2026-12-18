@@ -14,6 +14,8 @@ Status: ready-for-agent
 
 这样：**装一个壳 = 跑无数个子应用**，只占 1 个 App 名额；子应用就是普通网页，不需要 PWA。
 
+> 2026-12-18 更新：壳已在此 MVP 基础上扩展为多实例宿主 + 切换器 + 设置（LRU 保活、同路径多实例、重启占位、三个切换器设置）；多实例相关规则以 ADR-0005 与 `.scratch/app-switcher/spec.md` 为准，本文其余部分保留为 MVP 起点描述。
+
 ## User Stories
 
 1. 作为设备主人，我希望在一个 App 里输入一个相对路径就能打开我的某个网页子应用，这样我不必为每个网页单独做一个 App。
@@ -49,7 +51,7 @@ Status: ready-for-agent
 - **子应用**：普通网页，不需要 PWA 清单、不需要可安装。
 - **寻址**：用户在地址栏输入**相对路径**，壳拼接为 `https://virgosoy.github.io` + 路径。拒绝外域与非法输入。不做 `apps.json` 清单（后续）。
 - **部署位置**：不限。单仓库子路径（如 `/pwa-plus/a`）与每子应用一仓库（如 `/repoA`）可并存；壳只认相对路径，不感知仓库结构。
-- **壳 UI**：地址栏 + 返回/刷新 + **最近访问**（本地持久化、去重、按最近使用排序）。
+- **壳 UI**：地址栏 + 返回/刷新 + **最近访问**（本地持久化、去重、按最近使用排序）。（2026-12-18 扩展：底栏为返回 / 前进 / 刷新 / 在页面内查找 / 上一个 app / 切换；顶栏齿轮打开「设置」面板；输入时隐藏上下栏并在键盘上方显示紧凑入口；多实例与切换器见 ADR-0005 与 `.scratch/app-switcher/spec.md`。）
 - **桥协议**：统一使用 `WKScriptMessageHandlerWithReply`；JS 侧调用返回 Promise，可 `await`。消息体为 `{ action, payload }`（取自原型验证后的契约）。
 - **桥能力（仅两项）**：
   - `open_external_link`（单向）：让原生用 `UIApplication.open` 在 Safari 打开 URL。
@@ -86,6 +88,7 @@ Status: ready-for-agent
 
 - 目标设备：iPhone 14 / iOS 16.1.1，个人自用。
 - 术语以 `GLOSSARY.md` 为准（壳 / 子应用 / 桥 / 固定宿主 / 相对路径 / 最近访问 / 离线）。
-- 相关决策：ADR-0001（固定宿主、路径可变）、ADR-0002（桥协议与能力）、ADR-0003（离线由 SW 负责）。
+- 相关决策：ADR-0001（固定宿主、路径可变）、ADR-0002（桥协议与能力）、ADR-0003（离线由 SW 负责）、ADR-0005（多实例保活与可替换切换器界面）。
+- 多实例与切换器：`.scratch/app-switcher/spec.md`、`docs/setup/app-switcher-qa.md`（真机验收脚本）。
 - 子应用开发者的交接文档见 `docs/sub-app-development.md`；技术事实与研究背景见 `docs/research/pwa-plus-technical-facts.md`。
 - 原型代码（一次性）在 `prototype/app-bound-domains-sw` 分支，作为 primary source；本 spec 进入实现时，原型里的单向 handler 需改为 `WithReply`。
