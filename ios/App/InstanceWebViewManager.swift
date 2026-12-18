@@ -38,8 +38,15 @@ final class InstanceWebViewManager: ObservableObject {
     /// Latest capture request generation per instance, so a superseded
     /// capture's completion does not act on deferred eviction removal.
     private var latestCaptureGenerations: [UUID: Int] = [:]
+    /// Latest page-state capture/restore generation per instance, so a stale
+    /// completion cannot dismiss or raise the keyboard after a newer state
+    /// operation on the same WebView.
+    private var latestPageStateGenerations: [UUID: Int] = [:]
     /// Evicted instances whose WebView must stay alive until their capture lands.
     private var removalsWaitingForCapture: Set<UUID> = []
+    /// Invalidates an in-flight `show` when a newer show request arrives before
+    /// the previous page's state capture completes.
+    private var pendingShowGeneration = 0
 
     var visibleController: ShellWebController? {
         guard let id = visibleInstanceID else { return nil }
@@ -105,16 +112,38 @@ final class InstanceWebViewManager: ObservableObject {
 
     /// Show one running instance. Only visibility changes; the WebView stays
     /// in the container hierarchy at full size and the page is not reloaded.
-    /// Leaving the previously visible instance captures its preview first.
-    func show(_ instanceID: UUID) {
+    /// Leaving the previously visible instance records its scroll/focus state
+    /// and captures its preview first. Showing a running instance restores
+    /// its scroll position and, when `restoreInputFocus` is true, the focus
+    /// element marked when it was left.
+    func show(_ instanceID: UUID, restoreInputFocus: Bool) {
         guard entries[instanceID] != nil else { return }
-        if visibleInstanceID != instanceID {
-            if let previous = visibleInstanceID {
-                captureSnapshot(for: previous)
-            }
-            visibleInstanceID = instanceID
+        pendingShowGeneration += 1
+        let generation = pendingShowGeneration
+        if visibleInstanceID == instanceID {
+            applyVisibility()
+            restorePageState(for: instanceID, restoreInputFocus: restoreInputFocus)
+            return
         }
+        guard let previous = visibleInstanceID else {
+            applyShow(instanceID, restoreInputFocus: restoreInputFocus)
+            return
+        }
+        // Record the leaving page's state before hiding it, so the focused
+        // element and scroll position are read while the page is still shown.
+        capturePageState(for: previous) { [weak self] in
+            guard let self,
+                  self.pendingShowGeneration == generation,
+                  self.entries[instanceID] != nil else { return }
+            self.applyShow(instanceID, restoreInputFocus: restoreInputFocus)
+        }
+        captureSnapshot(for: previous)
+    }
+
+    private func applyShow(_ instanceID: UUID, restoreInputFocus: Bool) {
+        visibleInstanceID = instanceID
         applyVisibility()
+        restorePageState(for: instanceID, restoreInputFocus: restoreInputFocus)
     }
 
     /// Refresh the visible instance's preview when the switcher opens. The
@@ -125,9 +154,12 @@ final class InstanceWebViewManager: ObservableObject {
         captureSnapshot(for: id)
     }
 
-    /// Dismiss any keyboard owned by the visible instance's page.
-    func endEditing() {
-        visibleController?.endEditing()
+    /// Record the visible page's scroll position and focused-element marker,
+    /// then dismiss its keyboard. Called before shell UI covers the page so
+    /// switching back can restore scroll and input focus.
+    func recordPageStateAndDismissKeyboard() {
+        guard let id = visibleInstanceID else { return }
+        capturePageState(for: id)
     }
 
     /// LRU eviction: keep the card's last screenshot, then tear down its
@@ -157,6 +189,7 @@ final class InstanceWebViewManager: ObservableObject {
     func remove(_ instanceID: UUID) {
         removalsWaitingForCapture.remove(instanceID)
         latestCaptureGenerations.removeValue(forKey: instanceID)
+        latestPageStateGenerations.removeValue(forKey: instanceID)
         guard let entry = entries.removeValue(forKey: instanceID) else { return }
         entry.coordinator.onEvent = nil
         entry.webView.stopLoading()
@@ -179,6 +212,49 @@ final class InstanceWebViewManager: ObservableObject {
         if let visibleInstanceID, let entry = entries[visibleInstanceID] {
             containerView.bringSubviewToFront(entry.webView)
         }
+    }
+
+    /// Record scroll position and the focused element's marker through JS,
+    /// then dismiss the keyboard. The script marks and blurs the focused
+    /// element before native `endEditing` runs, so the marker is kept even if
+    /// dismissing the keyboard clears DOM focus.
+    private func capturePageState(for instanceID: UUID, completion: (() -> Void)? = nil) {
+        guard let entry = entries[instanceID] else {
+            completion?()
+            return
+        }
+        let generation = nextPageStateGeneration(for: instanceID)
+        entry.webView.evaluateJavaScript(InstancePageStateScript.capture()) { [weak self, weak entry] _, _ in
+            guard let self else { return }
+            if self.latestPageStateGenerations[instanceID] == generation {
+                entry?.webView.endEditing(true)
+            }
+            completion?()
+        }
+    }
+
+    /// Restore the recorded scroll position (always) and the focused element
+    /// (only when `restoreInputFocus` is true). The setting is read at restore
+    /// time, so changing it takes effect on the next switch back.
+    private func restorePageState(for instanceID: UUID, restoreInputFocus: Bool) {
+        guard let entry = entries[instanceID] else { return }
+        let generation = nextPageStateGeneration(for: instanceID)
+        let script = InstancePageStateScript.restore(restoreInputFocus: restoreInputFocus)
+        entry.webView.evaluateJavaScript(script) { [weak self, weak entry] result, _ in
+            guard let self, let entry,
+                  self.latestPageStateGenerations[instanceID] == generation,
+                  self.visibleInstanceID == instanceID,
+                  self.entries[instanceID]?.webView === entry.webView,
+                  restoreInputFocus,
+                  (result as? Bool) == true else { return }
+            entry.webView.becomeFirstResponder()
+        }
+    }
+
+    private func nextPageStateGeneration(for instanceID: UUID) -> Int {
+        let generation = (latestPageStateGenerations[instanceID] ?? 0) + 1
+        latestPageStateGenerations[instanceID] = generation
+        return generation
     }
 
     private func captureSnapshot(for instanceID: UUID) {

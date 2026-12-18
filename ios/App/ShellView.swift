@@ -22,6 +22,10 @@ struct ShellView: View {
     @State private var showingSettings = false
     @State private var showingSwitcher = false
     @State private var pendingChooser: PendingInstanceChooser?
+    /// An instance chosen (or auto-selected by closing the current card) while
+    /// a switcher cover or chooser sheet is up; applied after dismissal so the
+    /// restored page can take first responder and raise the keyboard.
+    @State private var pendingActivation: Instance.ID?
     @FocusState private var addressBarFocused: Bool
     @State private var keyboardVisible = false
     /// Bumped when a navigation dismisses the address bar, so a keyboard-show
@@ -105,7 +109,7 @@ struct ShellView: View {
             .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
         }
-        .fullScreenCover(isPresented: $showingSwitcher) {
+        .fullScreenCover(isPresented: $showingSwitcher, onDismiss: switcherDismissed) {
             SwitcherScreen(
                 previews: webViewManager.previews,
                 cards: sessionModel.cards,
@@ -146,7 +150,7 @@ struct ShellView: View {
                 )
             }
         }
-        .sheet(item: $pendingChooser, onDismiss: restoreAddressBarAfterChooser) { chooser in
+        .sheet(item: $pendingChooser, onDismiss: chooserDismissed) { chooser in
             InstanceChooserScreen(
                 previews: webViewManager.previews,
                 choices: chooser.choices,
@@ -162,7 +166,16 @@ struct ShellView: View {
 
     /// After the chooser closes, keep the address bar in step with the current
     /// instance: cancel restores its path, while select / create-new already
-    /// moved the current instance and set the same value.
+    /// moved the current instance and set the same value. A selected running
+    /// instance is activated only now, once the sheet no longer owns the
+    /// window, so its restored input focus can raise the keyboard.
+    private func chooserDismissed() {
+        restoreAddressBarAfterChooser()
+        guard let id = pendingActivation else { return }
+        pendingActivation = nil
+        activateInstance(id)
+    }
+
     private func restoreAddressBarAfterChooser() {
         if let current = sessionModel.currentInstance {
             pathInput = current.lastPath
@@ -347,8 +360,8 @@ struct ShellView: View {
     }
 
     private func selectFromChooser(_ id: Instance.ID) {
+        pendingActivation = id
         pendingChooser = nil
-        activateInstance(id)
     }
 
     private func createNewFromChooser(_ path: String) {
@@ -393,18 +406,24 @@ struct ShellView: View {
     /// entry button (ticket 06) disables itself when this is unavailable.
     private func switchToPreviousApp() {
         guard let instance = sessionModel.switchToPreviousApp() else { return }
-        webViewManager.endEditing()
         showOpenedInstance(instance)
     }
 
     /// Close a card: destroy its WebView, release its in-memory screenshot,
-    /// and switch to the previous running instance, or enter the start page
-    /// state when no running instance remains.
+    /// and, when the closed card was current, switch to the previous running
+    /// instance or enter the start page state when none remains.
     private func closeInstance(_ id: Instance.ID) {
+        let wasCurrent = sessionModel.currentInstanceID == id
         sessionModel.close(id)
         webViewManager.close(id)
-        guard let current = sessionModel.currentInstance else { return }
-        showOpenedInstance(current)
+        guard wasCurrent else { return }
+        if showingSwitcher {
+            // Present the auto-selected instance after the cover dismisses so
+            // its restored input focus can raise the keyboard.
+            pendingActivation = sessionModel.currentInstanceID
+        } else if let current = sessionModel.currentInstance {
+            showOpenedInstance(current)
+        }
     }
 
     /// Present the full-screen switcher. It drops the address-bar focus, ends
@@ -412,16 +431,28 @@ struct ShellView: View {
     /// the visible instance's preview before showing the cards.
     func presentSwitcher() {
         clearAddressBarFocusAndKeyboard()
-        webViewManager.endEditing()
+        webViewManager.recordPageStateAndDismissKeyboard()
         webViewManager.refreshVisibleSnapshot()
         showingSwitcher = true
     }
 
-    /// Switcher card tap: switch to a running instance or reload a placeholder,
-    /// then close the switcher.
+    /// Switcher card tap: remember the choice and dismiss the switcher. The
+    /// instance is activated once the cover finishes dismissing so its restored
+    /// input focus can raise the keyboard.
     private func selectFromSwitcher(_ id: Instance.ID) {
+        pendingActivation = id
         showingSwitcher = false
-        activateInstance(id)
+    }
+
+    private func switcherDismissed() {
+        if let id = pendingActivation {
+            pendingActivation = nil
+            activateInstance(id)
+        } else if let current = sessionModel.currentInstance {
+            // Dismissing the switcher returns to the current page; restore its
+            // scroll/focus state now that the cover no longer owns the window.
+            showOpenedInstance(current)
+        }
     }
 
     /// Show an instance selected by a user action: reflect its last path in
@@ -442,7 +473,10 @@ struct ShellView: View {
             entryPath: instance.entryPath,
             lastPath: instance.lastPath
         )
-        webViewManager.show(instance.id)
+        webViewManager.show(
+            instance.id,
+            restoreInputFocus: sessionModel.settings.restoreInputFocus
+        )
     }
 
     private func normalizedPath(for input: String) throws -> String {
