@@ -27,6 +27,35 @@ public final class SwitcherScreenshotStore {
         }
     }
 
+    /// Save a screenshot for an instance, overwriting any previous one.
+    public func save(_ data: Data, for instanceID: UUID) {
+        do {
+            try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
+            try data.write(to: fileURL(for: instanceID), options: .atomic)
+        } catch {
+            // A failed write leaves no saved screenshot; the card still shows
+            // its in-memory preview or text fallback.
+        }
+    }
+
+    /// Load the saved screenshot for an instance, or nil when none exists.
+    public func load(for instanceID: UUID) -> Data? {
+        try? Data(contentsOf: fileURL(for: instanceID))
+    }
+
+    /// Delete the saved screenshot for an instance. Harmless when none exists.
+    public func delete(for instanceID: UUID) {
+        try? fileManager.removeItem(at: fileURL(for: instanceID))
+    }
+
+    /// Saved screenshots are written as JPEG bytes by the App layer; the store
+    /// treats the payload as opaque data.
+    private static let fileNameExtension = "jpg"
+
+    private func fileURL(for instanceID: UUID) -> URL {
+        directory.appendingPathComponent("\(instanceID.uuidString).\(Self.fileNameExtension)")
+    }
+
     private var savedFileURLs: [URL] {
         guard let urls = try? fileManager.contentsOfDirectory(
             at: directory,

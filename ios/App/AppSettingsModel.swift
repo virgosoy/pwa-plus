@@ -14,6 +14,10 @@ final class AppSettingsModel: ObservableObject {
     @Published private(set) var keepSwitcherScreenshots: Bool
     @Published private(set) var savedScreenshotCount: Int
 
+    /// Called after saved screenshot files were cleared (setting turned off
+    /// or manual cleanup), so memory previews loaded from disk are dropped.
+    var onSavedScreenshotsCleared: (() -> Void)?
+
     /// Retained for the model's lifetime: it deletes saved screenshots when
     /// the retention setting is off, including when it is turned off.
     private let screenshotRetention: SwitcherScreenshotRetention
@@ -46,11 +50,15 @@ final class AppSettingsModel: ObservableObject {
         settings.keepSwitcherScreenshots = enabled
         keepSwitcherScreenshots = settings.keepSwitcherScreenshots
         savedScreenshotCount = screenshotStore.savedCount
+        if !enabled {
+            onSavedScreenshotsCleared?()
+        }
     }
 
     func clearSwitcherScreenshots() {
         screenshotStore.clear()
         savedScreenshotCount = screenshotStore.savedCount
+        onSavedScreenshotsCleared?()
     }
 
     func refreshSavedScreenshotCount() {

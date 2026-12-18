@@ -89,4 +89,43 @@ final class SwitcherScreenshotStoreTests: XCTestCase {
 
         XCTAssertEqual(store.savedCount, 0)
     }
+
+    func testSaveThenLoadReturnsScreenshotDataForInstance() {
+        let store = SwitcherScreenshotStore(directory: directory)
+        let id = UUID()
+        let data = Data([0xFF, 0xD8, 0xFF, 0xE0])
+
+        store.save(data, for: id)
+
+        XCTAssertEqual(store.load(for: id), data)
+        XCTAssertEqual(store.savedCount, 1)
+    }
+
+    func testDeleteRemovesOnlyThatInstancesScreenshot() {
+        let store = SwitcherScreenshotStore(directory: directory)
+        let first = UUID()
+        let second = UUID()
+        store.save(Data([1]), for: first)
+        store.save(Data([2]), for: second)
+
+        store.delete(for: first)
+
+        XCTAssertNil(store.load(for: first))
+        XCTAssertEqual(store.load(for: second), Data([2]))
+        XCTAssertEqual(store.savedCount, 1)
+        store.delete(for: first)
+        XCTAssertEqual(store.savedCount, 1)
+    }
+
+    func testSaveOverwritesPreviousScreenshotAndLoadMissingIsNil() {
+        let store = SwitcherScreenshotStore(directory: directory)
+        let id = UUID()
+        XCTAssertNil(store.load(for: id))
+
+        store.save(Data([1]), for: id)
+        store.save(Data([2]), for: id)
+
+        XCTAssertEqual(store.load(for: id), Data([2]))
+        XCTAssertEqual(store.savedCount, 1)
+    }
 }

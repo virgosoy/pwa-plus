@@ -154,6 +154,23 @@ final class InstanceWebViewManager: ObservableObject {
         captureSnapshot(for: id)
     }
 
+    /// Bind whether captured snapshots are also written to the shell sandbox,
+    /// following 「重启后保留切换器截图」.
+    func configureScreenshotPersistence(isEnabled: @escaping () -> Bool) {
+        previews.configurePersistence(isEnabled: isEnabled)
+    }
+
+    /// Load saved screenshots for restored placeholder cards at launch.
+    func loadSavedPreviews(for instanceIDs: [UUID]) {
+        previews.loadSavedImages(for: instanceIDs)
+    }
+
+    /// Drop previews that were loaded from disk after saved screenshots were
+    /// cleared or the retention setting was turned off.
+    func purgeSavedPreviews() {
+        previews.purgeSavedImages()
+    }
+
     /// Record the visible page's scroll position and focused-element marker,
     /// then dismiss its keyboard. Called before shell UI covers the page so
     /// switching back can restore scroll and input focus.
@@ -167,6 +184,9 @@ final class InstanceWebViewManager: ObservableObject {
     /// current and the WebView stays alive until the capture lands.
     func evict(_ instanceID: UUID) {
         guard entries[instanceID] != nil else { return }
+        // Keep the latest known preview on disk when retention is on; a fresh
+        // capture below overwrites it if it succeeds.
+        previews.persistCurrentImage(for: instanceID)
         if visibleInstanceID == instanceID {
             removalsWaitingForCapture.insert(instanceID)
             captureSnapshot(for: instanceID)

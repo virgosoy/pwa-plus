@@ -321,6 +321,16 @@ struct ShellView: View {
         guard !didConfigureSession else { return }
         didConfigureSession = true
         let manager = webViewManager
+        let settings = sessionModel.settings
+        manager.configureScreenshotPersistence {
+            settings.keepSwitcherScreenshots
+        }
+        sessionModel.settingsModel.onSavedScreenshotsCleared = { [weak manager] in
+            manager?.purgeSavedPreviews()
+        }
+        manager.loadSavedPreviews(
+            for: sessionModel.cards.filter { $0.state == .notOpen }.map(\.id)
+        )
         sessionModel.onInstanceEvicted = { [weak manager] instanceID in
             manager?.evict(instanceID)
         }

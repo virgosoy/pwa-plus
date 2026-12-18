@@ -552,4 +552,44 @@ final class InstanceSessionTests: XCTestCase {
         XCTAssertNil(session.switchToPreviousApp())
         XCTAssertEqual(session.currentInstanceID, b.id)
     }
+
+    func testEvictionPersistsAllNonDeletedCardsIncludingEvictedOnes() {
+        let storage = InMemorySessionStorage()
+        let settings = AppSettings(storage: InMemoryAppSettingsStorage())
+        settings.retainedInstanceCount = 2
+        let session = makeSession(settings: settings, storage: storage)
+        let a = session.createNewInstance(forPath: "/pwa-plus/a/")
+        let b = session.createNewInstance(forPath: "/pwa-plus/b/")
+        let c = session.createNewInstance(forPath: "/pwa-plus/c/")
+        XCTAssertEqual(session.instance(a.id)?.state, .evicted)
+
+        XCTAssertEqual(storage.saved?.cards.map(\.id), [c.id, b.id, a.id])
+
+        let restored = makeSession(settings: settings, storage: storage)
+        XCTAssertEqual(restored.cards.map(\.id), [c.id, b.id, a.id])
+        XCTAssertTrue(restored.cards.allSatisfy { $0.state == .notOpen })
+    }
+
+    func testReactivatedRestoredCardParticipatesInLRU() {
+        let storage = InMemorySessionStorage()
+        let first = makeSession(storage: storage)
+        let a = first.createNewInstance(forPath: "/pwa-plus/a/")
+        let b = first.createNewInstance(forPath: "/pwa-plus/b/")
+
+        let settings = AppSettings(storage: InMemoryAppSettingsStorage())
+        settings.retainedInstanceCount = 2
+        let restored = makeSession(settings: settings, storage: storage)
+        let reactivated = restored.activate(a.id)
+        XCTAssertEqual(reactivated?.state, .running)
+
+        let c = restored.createNewInstance(forPath: "/pwa-plus/c/")
+        let d = restored.createNewInstance(forPath: "/pwa-plus/d/")
+
+        XCTAssertEqual(restored.instance(a.id)?.state, .evicted)
+        XCTAssertEqual(restored.instance(b.id)?.state, .notOpen)
+        XCTAssertEqual(restored.instance(c.id)?.state, .running)
+        XCTAssertEqual(restored.instance(d.id)?.state, .running)
+        XCTAssertEqual(restored.cards.count, 4)
+        XCTAssertEqual(restored.currentInstanceID, d.id)
+    }
 }
