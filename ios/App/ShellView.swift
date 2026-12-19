@@ -143,11 +143,17 @@ struct ShellView: View {
                 manager: webViewManager,
                 onNavigationEvent: handleNavigation
             )
-            if didConfigureSession && sessionModel.isShowingStartPage {
+            if isShowingStartPage {
                 StartPageView(
                     paths: recentVisits.paths,
                     onOpen: openFromRecentVisit
                 )
+            }
+        }
+        .overlay(alignment: .top) {
+            if showsLoadingProgressBar, let controller = webViewManager.visibleController {
+                LoadingProgressBar(controller: controller)
+                    .id(ObjectIdentifier(controller))
             }
         }
         .sheet(item: $pendingChooser, onDismiss: chooserDismissed) { chooser in
@@ -162,6 +168,19 @@ struct ShellView: View {
             .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
         }
+    }
+
+    /// True once the session is configured and no instance is visible.
+    private var isShowingStartPage: Bool {
+        didConfigureSession && sessionModel.isShowingStartPage
+    }
+
+    /// The loading progress bar belongs to the visible running instance only,
+    /// and is hidden while the start page or a shell panel covers the page.
+    private var showsLoadingProgressBar: Bool {
+        guard webViewManager.visibleController != nil else { return false }
+        if showingSwitcher || showingSettings || pendingChooser != nil { return false }
+        return !isShowingStartPage
     }
 
     /// After the chooser closes, keep the address bar in step with the current

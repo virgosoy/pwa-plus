@@ -14,10 +14,17 @@ final class ShellWebController: ObservableObject {
     /// True while a web view is attached. The storage sheet disables its
     /// 「重新加载当前页」 button when there is nothing to reload.
     @Published private(set) var canReload = false
+    /// True while the attached web view is loading its main frame. Drives the
+    /// page loading progress bar.
+    @Published private(set) var isLoading = false
+    /// Mirrors `WKWebView.estimatedProgress` (0...1) for the current load.
+    @Published private(set) var estimatedProgress: Double = 0
 
     private weak var webView: WKWebView?
     private var canGoBackObservation: NSKeyValueObservation?
     private var canGoForwardObservation: NSKeyValueObservation?
+    private var isLoadingObservation: NSKeyValueObservation?
+    private var estimatedProgressObservation: NSKeyValueObservation?
 
     func attach(_ webView: WKWebView) {
         self.webView = webView
@@ -28,6 +35,8 @@ final class ShellWebController: ObservableObject {
         canGoForwardObservation = observe(webView, \.canGoForward) { [weak self] in
             self?.canGoForward = $0
         }
+        isLoadingObservation = observeLoadState(webView, \.isLoading)
+        estimatedProgressObservation = observeLoadState(webView, \.estimatedProgress)
     }
 
     /// Called when the web view leaves the hierarchy. The controller only
@@ -38,9 +47,13 @@ final class ShellWebController: ObservableObject {
         self.webView = nil
         canGoBackObservation = nil
         canGoForwardObservation = nil
+        isLoadingObservation = nil
+        estimatedProgressObservation = nil
         canReload = false
         canGoBack = false
         canGoForward = false
+        isLoading = false
+        estimatedProgress = 0
     }
 
     func goBack() {
@@ -69,14 +82,33 @@ final class ShellWebController: ObservableObject {
     }
 
     /// KVO delivery thread is unspecified; always publish on the main queue.
-    private func observe(
+    private func observe<Value>(
         _ webView: WKWebView,
-        _ keyPath: KeyPath<WKWebView, Bool>,
-        update: @escaping (Bool) -> Void
+        _ keyPath: KeyPath<WKWebView, Value>,
+        update: @escaping (Value) -> Void
     ) -> NSKeyValueObservation {
         webView.observe(keyPath, options: [.initial, .new]) { webView, _ in
             let value = webView[keyPath: keyPath]
             DispatchQueue.main.async { update(value) }
+        }
+    }
+
+    /// Publish `isLoading` and `estimatedProgress` together from the web
+    /// view's state when the main-queue block runs, so a completion
+    /// (`isLoading` flipping to `false`) always carries the final progress
+    /// in the same update even if the two KVO notifications arrive apart.
+    private func observeLoadState<Value>(
+        _ webView: WKWebView,
+        _ keyPath: KeyPath<WKWebView, Value>
+    ) -> NSKeyValueObservation {
+        webView.observe(keyPath, options: [.initial, .new]) { [weak self, weak webView] _, _ in
+            DispatchQueue.main.async {
+                guard let self, let webView, self.webView === webView else { return }
+                let loading = webView.isLoading
+                let progress = webView.estimatedProgress
+                if self.isLoading != loading { self.isLoading = loading }
+                if self.estimatedProgress != progress { self.estimatedProgress = progress }
+            }
         }
     }
 }
