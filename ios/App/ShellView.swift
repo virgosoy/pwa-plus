@@ -5,9 +5,6 @@ import SwiftUI
 import UIKit
 
 struct ShellView: View {
-    /// The default sub-app opened on launch. `web/a/` is published by the
-    /// deploy-pages workflow at this path.
-    private static let defaultPath = "/pwa-plus/a/"
     private static let core = ShellCore()
 
     @StateObject private var webViewManager = InstanceWebViewManager()
@@ -17,7 +14,7 @@ struct ShellView: View {
     @StateObject private var detachedController = ShellWebController()
     @StateObject private var recentVisits = RecentVisitsModel()
     @State private var didConfigureSession = false
-    @State private var pathInput: String = ShellView.defaultPath
+    @State private var pathInput: String = ""
     @State private var errorMessage: String?
     @State private var showingSettings = false
     @State private var showingSwitcher = false
@@ -333,9 +330,10 @@ struct ShellView: View {
         showingSettings = true
     }
 
-    /// Create and show the default instance once on launch. A restored
-    /// placeholder with the same entry path is reused instead of adding a
-    /// duplicate card; other restored placeholders stay not open.
+    /// On launch, restore the most recently used card as a running instance.
+    /// With no restored cards (first install, or every card was closed), stay
+    /// on the start page. Saved screenshots load only for the cards that
+    /// remain not open.
     private func configureSession() {
         guard !didConfigureSession else { return }
         didConfigureSession = true
@@ -347,18 +345,15 @@ struct ShellView: View {
         sessionModel.settingsModel.onSavedScreenshotsCleared = { [weak manager] in
             manager?.purgeSavedPreviews()
         }
-        manager.loadSavedPreviews(
-            for: sessionModel.cards.filter { $0.state == .notOpen }.map(\.id)
-        )
         sessionModel.onInstanceEvicted = { [weak manager] instanceID in
             manager?.evict(instanceID)
         }
-        switch sessionModel.openFromAddressBar(Self.defaultPath) {
-        case .opened(let instance):
+        if let instance = sessionModel.restoreOnLaunch() {
             showOpenedInstance(instance)
-        case .choose(let choices):
-            presentInstanceChooser(choices)
         }
+        manager.loadSavedPreviews(
+            for: sessionModel.cards.filter { $0.state == .notOpen }.map(\.id)
+        )
     }
 
     /// Address-bar submission: validate the input with the existing rules,

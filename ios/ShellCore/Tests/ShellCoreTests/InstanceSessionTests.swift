@@ -592,4 +592,62 @@ final class InstanceSessionTests: XCTestCase {
         XCTAssertEqual(restored.cards.count, 4)
         XCTAssertEqual(restored.currentInstanceID, d.id)
     }
+
+    func testRestoreOnLaunchWithoutCardsReturnsNilAndStaysOnStartPage() {
+        let session = makeSession()
+
+        XCTAssertNil(session.restoreOnLaunch())
+        XCTAssertNil(session.currentInstanceID)
+        XCTAssertTrue(session.isShowingStartPage)
+    }
+
+    func testRestoreOnLaunchActivatesMostRecentlyUsedCardLeavingOthersNotOpen() {
+        let storage = InMemorySessionStorage()
+        let first = makeSession(storage: storage)
+        let a = first.createNewInstance(forPath: "/pwa-plus/a/")
+        let b = first.createNewInstance(forPath: "/pwa-plus/b/")
+        let c = first.createNewInstance(forPath: "/pwa-plus/c/")
+        first.recordPageLoad(path: "/pwa-plus/c/detail", title: "Detail")
+        first.activate(a.id)
+        // a is now the most recently used card; reopen c last to make it current.
+        first.activate(c.id)
+
+        let restored = makeSession(storage: storage)
+        let instance = restored.restoreOnLaunch()
+
+        XCTAssertEqual(instance?.id, c.id)
+        XCTAssertEqual(instance?.state, .running)
+        XCTAssertEqual(instance?.lastPath, "/pwa-plus/c/detail")
+        XCTAssertEqual(restored.currentInstanceID, c.id)
+        XCTAssertFalse(restored.isShowingStartPage)
+        XCTAssertEqual(restored.cards.map(\.id), [c.id, a.id, b.id])
+        XCTAssertEqual(restored.instance(a.id)?.state, .notOpen)
+        XCTAssertEqual(restored.instance(b.id)?.state, .notOpen)
+        XCTAssertEqual(storage.saved?.cards.first?.id, c.id)
+    }
+
+    func testRestoreOnLaunchWithUnsafeLastPathFallsBackToEntryPath() {
+        let id = UUID()
+        let snapshot = SessionSnapshot(
+            cards: [
+                .init(
+                    id: id,
+                    entryPath: "/pwa-plus/a/",
+                    ordinal: 1,
+                    lastPath: "https://evil.example/x",
+                    title: nil,
+                    lastUsed: 1
+                )
+            ],
+            ordinalCounts: ["/pwa-plus/a/": 1]
+        )
+        let session = makeSession(storage: InMemorySessionStorage(snapshot))
+
+        let instance = session.restoreOnLaunch()
+
+        XCTAssertEqual(instance?.id, id)
+        XCTAssertEqual(instance?.state, .running)
+        XCTAssertEqual(instance?.lastPath, "/pwa-plus/a/")
+        XCTAssertEqual(session.currentInstanceID, id)
+    }
 }

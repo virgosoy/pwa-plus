@@ -164,6 +164,16 @@ public final class InstanceSession {
         return activate(target.id)
     }
 
+    /// Restore the most recently used card as a running instance on launch.
+    /// Returns nil when no cards were restored, leaving the caller on the
+    /// start page. Reactivation applies the usual placeholder loading rule
+    /// (`lastPath` falling back to `entryPath`) and bumps recent-use order.
+    @discardableResult
+    public func restoreOnLaunch() -> Instance? {
+        guard let mostRecent = cards.first else { return nil }
+        return activate(mostRecent.id)
+    }
+
     /// Running instances for `path`, most recently used first.
     public func runningInstances(forPath path: String) -> [Instance] {
         runningInstances.filter { $0.entryPath == path }

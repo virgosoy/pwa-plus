@@ -91,6 +91,15 @@ final class InstanceSessionModel: ObservableObject {
         return instance
     }
 
+    /// Restore the most recently used card as a running instance on launch.
+    /// Returns nil when no cards were restored (start page).
+    @discardableResult
+    func restoreOnLaunch() -> Instance? {
+        let instance = session.restoreOnLaunch()
+        refresh()
+        return instance
+    }
+
     /// In-page load: updates the current instance's last path and title only.
     func recordPageLoad(path: String, title: String?) {
         session.recordPageLoad(path: path, title: title)
