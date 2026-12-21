@@ -55,29 +55,29 @@ struct SwitcherView: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// Horizontal full-height cards, most recently used first. Sideways
-    /// scrolling leaves the vertical swipe-up-to-close gesture unambiguous.
+    /// Two-column vertical grid, most recently used first. Four cards fit on
+    /// one iPhone screen, so the common case needs no scrolling.
     private var cardList: some View {
-        GeometryReader { proxy in
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: 16) {
-                    ForEach(presentation.cards) { card in
-                        SwitcherCardView(
-                            card: card,
-                            image: image(card.id),
-                            onSelect: { onSelect(card.id) },
-                            onClose: { onClose(card.id) }
-                        )
-                        .frame(
-                            width: max(proxy.size.width - 64, 220),
-                            height: proxy.size.height - 16
-                        )
-                    }
+        ScrollView(.vertical, showsIndicators: false) {
+            LazyVGrid(
+                columns: [
+                    GridItem(.flexible(), spacing: 12, alignment: .top),
+                    GridItem(.flexible(), spacing: 12, alignment: .top)
+                ],
+                alignment: .leading,
+                spacing: 12
+            ) {
+                ForEach(presentation.cards) { card in
+                    SwitcherCardView(
+                        card: card,
+                        image: image(card.id),
+                        onSelect: { onSelect(card.id) },
+                        onClose: { onClose(card.id) }
+                    )
                 }
-                .padding(.horizontal, 24)
-                .padding(.bottom, 16)
-                .frame(minWidth: proxy.size.width, minHeight: proxy.size.height, alignment: .leading)
             }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 16)
         }
     }
 }
@@ -114,7 +114,9 @@ private struct SwitcherCardView: View {
     let onSelect: () -> Void
     let onClose: () -> Void
 
-    private static let swipeUpCloseDistance: CGFloat = 60
+    /// Width:height of the preview area. A portrait 2:3 cell keeps two rows
+    /// of cards fully visible on one iPhone screen.
+    private static let previewAspectRatio: CGFloat = 2.0 / 3.0
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
@@ -131,17 +133,6 @@ private struct SwitcherCardView: View {
             closeButton
                 .padding(4)
         }
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 30)
-                .onEnded { value in
-                    let vertical = value.translation.height
-                    let horizontal = value.translation.width
-                    if vertical < -Self.swipeUpCloseDistance,
-                       abs(vertical) > abs(horizontal) {
-                        onClose()
-                    }
-                }
-        )
     }
 
     private var cardContent: some View {
@@ -149,7 +140,7 @@ private struct SwitcherCardView: View {
             previewArea
             infoBar
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .frame(maxWidth: .infinity, alignment: .top)
         .background(Color(UIColor.secondarySystemGroupedBackground))
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(
@@ -163,29 +154,30 @@ private struct SwitcherCardView: View {
     }
 
     private var previewArea: some View {
-        ZStack {
-            Color(UIColor.tertiarySystemFill)
-
-            if card.preview.hasImage, let image {
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .saturation(card.preview.isDimmed ? 0 : 1)
-                if card.preview.isDimmed {
+        Color(UIColor.tertiarySystemFill)
+            .aspectRatio(Self.previewAspectRatio, contentMode: .fit)
+            .overlay(alignment: .top) {
+                if card.preview.hasImage, let image {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFill()
+                        .saturation(card.preview.isDimmed ? 0 : 1)
+                } else {
+                    textPlaceholder
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            }
+            .overlay {
+                if card.preview.hasImage, card.preview.isDimmed {
                     Color.black.opacity(0.35)
                 }
-            } else {
-                textPlaceholder
             }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .clipped()
-        .overlay(alignment: .topLeading) {
-            if let badge = card.badge {
-                badgeView(badge)
+            .clipped()
+            .overlay(alignment: .topLeading) {
+                if let badge = card.badge {
+                    badgeView(badge)
+                }
             }
-        }
     }
 
     private var textPlaceholder: some View {
@@ -213,19 +205,21 @@ private struct SwitcherCardView: View {
     }
 
     private var infoBar: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 2) {
             Text(card.name)
-                .font(.headline)
+                .font(.subheadline.weight(.semibold))
                 .lineLimit(1)
             if let statusText = card.statusText {
                 Text(statusText)
                     .font(.footnote)
                     .foregroundColor(.secondary)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
     }
 
     private var closeButton: some View {
