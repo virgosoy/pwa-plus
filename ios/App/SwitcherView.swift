@@ -19,7 +19,7 @@ struct SwitcherView: View {
             if presentation.isEmpty {
                 emptyState
             } else {
-                cardList
+                cardGrid
             }
         }
         .background(Color(UIColor.systemGroupedBackground).ignoresSafeArea())
@@ -57,7 +57,7 @@ struct SwitcherView: View {
 
     /// Two-column vertical grid, most recently used first. Four cards fit on
     /// one iPhone screen, so the common case needs no scrolling.
-    private var cardList: some View {
+    private var cardGrid: some View {
         ScrollView(.vertical, showsIndicators: false) {
             LazyVGrid(
                 columns: [
@@ -153,12 +153,17 @@ private struct SwitcherCardView: View {
         .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
+    /// The screenshot to show, or nil when the card falls back to text.
+    private var shownImage: UIImage? {
+        card.preview.hasImage ? image : nil
+    }
+
     private var previewArea: some View {
         Color(UIColor.tertiarySystemFill)
             .aspectRatio(Self.previewAspectRatio, contentMode: .fit)
             .overlay(alignment: .top) {
-                if card.preview.hasImage, let image {
-                    Image(uiImage: image)
+                if let shownImage {
+                    Image(uiImage: shownImage)
                         .resizable()
                         .scaledToFill()
                         .saturation(card.preview.isDimmed ? 0 : 1)
@@ -168,7 +173,7 @@ private struct SwitcherCardView: View {
                 }
             }
             .overlay {
-                if card.preview.hasImage, card.preview.isDimmed {
+                if shownImage != nil, card.preview.isDimmed {
                     Color.black.opacity(0.35)
                 }
             }
@@ -183,14 +188,14 @@ private struct SwitcherCardView: View {
     private var textPlaceholder: some View {
         VStack(spacing: 8) {
             Image(systemName: "doc.text")
-                .font(.title)
+                .font(.title2)
                 .foregroundColor(.secondary)
             Text(card.name)
-                .font(.headline)
+                .font(.subheadline.weight(.semibold))
                 .foregroundColor(.secondary)
                 .multilineTextAlignment(.center)
                 .lineLimit(3)
-                .padding(.horizontal, 16)
+                .padding(.horizontal, 12)
         }
     }
 
