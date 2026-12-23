@@ -209,37 +209,11 @@ struct ShellView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(recentVisits.paths, id: \.self) { path in
-                        Text(path)
-                            .font(.footnote)
-                            .lineLimit(1)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 6)
-                            .background(Capsule().fill(Color.secondary.opacity(0.15)))
-                            .contentShape(Rectangle())
-                            .gesture(
-                                LongPressGesture(minimumDuration: 0.5)
-                                    .exclusively(before: TapGesture())
-                                    .onEnded { value in
-                                        switch value {
-                                        case .first(true):
-                                            forceNewInstance(forPath: path)
-                                        case .first(false):
-                                            break
-                                        case .second:
-                                            openFromRecentVisit(path)
-                                        }
-                                    }
-                            )
-                            .accessibilityElement(children: .ignore)
-                            .accessibilityAddTraits(.isButton)
-                            .accessibilityLabel("打开 \(path)")
-                            .accessibilityHint("点按打开，长按新建实例")
-                            .accessibilityAction(.default) {
-                                openFromRecentVisit(path)
-                            }
-                            .accessibilityAction(named: Text("新建实例")) {
-                                forceNewInstance(forPath: path)
-                            }
+                        RecentVisitChip(
+                            path: path,
+                            onOpen: { openFromRecentVisit(path) },
+                            onForceNew: { forceNewInstance(forPath: path) }
+                        )
                     }
                 }
             }
@@ -532,6 +506,52 @@ struct ShellView: View {
         recentVisits.record(path)
         errorMessage = nil
         sessionModel.recordPageLoad(path: path, title: title)
+    }
+}
+
+/// One recent-visit path chip. The tap is a plain `Button` (the previous
+/// `LongPressGesture.exclusively(before: TapGesture())` dropped quick taps
+/// because the long press only fails on touch-up, after the tap is over); a
+/// simultaneous long-press gesture forces a new same-path instance.
+private struct RecentVisitChip: View {
+    let path: String
+    let onOpen: () -> Void
+    let onForceNew: () -> Void
+
+    /// Set when the long press fires so the Button action on finger-up does
+    /// not also open/switch the path.
+    @State private var longPressTriggered = false
+
+    var body: some View {
+        Button {
+            if longPressTriggered {
+                longPressTriggered = false
+            } else {
+                onOpen()
+            }
+        } label: {
+            Text(path)
+                .font(.footnote)
+                .lineLimit(1)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(Capsule().fill(Color.secondary.opacity(0.15)))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .simultaneousGesture(
+            LongPressGesture(minimumDuration: 0.5)
+                .onEnded { _ in
+                    longPressTriggered = true
+                    onForceNew()
+                }
+        )
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityLabel("打开 \(path)")
+        .accessibilityHint("点按打开，长按新建实例")
+        .accessibilityAction(.default, onOpen)
+        .accessibilityAction(named: Text("新建实例"), onForceNew)
     }
 }
 
