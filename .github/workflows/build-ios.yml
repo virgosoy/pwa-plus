@@ -17,8 +17,17 @@ jobs:
         working-directory: ios/ShellCore
         run: swift test
 
+  check-swift-patterns:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/check-swift-patterns.mjs
+
   build-unsigned-ipa:
-    needs: test-shell-core
+    needs: [test-shell-core, check-swift-patterns]
     # macos-latest is macOS 26 arm64, which has had long capacity queues.
     # Pin the Intel image; it ships Xcode 16.4.
     runs-on: macos-15-intel
